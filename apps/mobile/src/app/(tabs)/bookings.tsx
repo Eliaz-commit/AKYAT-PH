@@ -70,7 +70,7 @@ export default function BookingsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <FlatList
           data={bookings.data ?? []}
           keyExtractor={(b) => b.id}
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   list: {
     paddingHorizontal: Spacing.three,
     gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.five,
+    paddingBottom: BottomTabInset + Spacing.four,
   },
   header: { gap: Spacing.one, marginBottom: Spacing.two },
   title: { marginTop: Spacing.four },

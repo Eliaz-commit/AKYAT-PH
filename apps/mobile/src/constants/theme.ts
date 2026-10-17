@@ -103,5 +103,10 @@ export const Shadow = {
   },
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+/**
+ * Extra space under a tab screen's content. On iOS the bottom safe area already covers
+ * the native tab bar (tab screens use SafeAreaView with the bottom edge). Android's bar
+ * and the web's floating bar sit over the content, so leave room for them.
+ */
+export const BottomTabInset = Platform.select({ ios: 0, android: 80, default: 88 });
 export const MaxContentWidth = 800;

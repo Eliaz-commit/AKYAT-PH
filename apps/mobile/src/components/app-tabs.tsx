@@ -4,8 +4,12 @@ import { Colors } from '@/constants/theme';
 
 export default function AppTabs() {
   return (
+    // A solid white bar, as in Stitch. Left transparent, iOS shows content through it
+    // whenever it can't tell the screen's scroll view is away from the bottom edge.
     <NativeTabs
+      disableTransparentOnScrollEdge
       backgroundColor={Colors.card}
+      shadowColor={Colors.border}
       indicatorColor={Colors.primarySoft}
       tintColor={Colors.primary}
       iconColor={{ default: Colors.textMuted, selected: Colors.primary }}

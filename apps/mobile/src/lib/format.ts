@@ -79,6 +79,12 @@ export function shortDate(timestamp: string): string {
   return `${MONTHS[t.getUTCMonth()]} ${t.getUTCDate()}`;
 }
 
+/** "Oct 2026" in Manila time. */
+export function monthYear(timestamp: string): string {
+  const t = toManilaClock(timestamp);
+  return `${MONTHS[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
+}
+
 /** "14:05" from a number of seconds. */
 export function countdown(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
