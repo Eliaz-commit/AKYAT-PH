@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MAX_PARTY_SIZE } from "./constants";
 
 export * from "./constants";
+export * from "./dates";
 
 // Philippine mobile numbers: 09XXXXXXXXX or +639XXXXXXXXX.
 export const phPhoneSchema = z
@@ -19,6 +20,20 @@ export const signUpSchema = signInSchema.extend({
   fullName: z.string().trim().min(2).max(120),
 });
 export type SignUpInput = z.infer<typeof signUpSchema>;
+
+// The hiker's own details, used to pre-fill the booker on new bookings.
+export const profileInputSchema = z.object({
+  fullName: z.string().trim().min(2, "Enter your full name").max(120),
+  phone: phPhoneSchema.optional(),
+  emergencyContactName: z
+    .string()
+    .trim()
+    .min(2, "Enter your emergency contact's name")
+    .max(120)
+    .optional(),
+  emergencyContactPhone: phPhoneSchema.optional(),
+});
+export type ProfileInput = z.infer<typeof profileInputSchema>;
 
 export const participantInputSchema = z.object({
   fullName: z.string().trim().min(2).max(120),

@@ -9,13 +9,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import pg from "pg";
-
-const url = process.env.DEV_DB_URL;
-if (!url) {
-  console.error("DEV_DB_URL is not set. Add it to .env.local (see README, Hosted dev database).");
-  process.exit(1);
-}
+import { connectDevDb } from "./lib/dev-db.mjs";
 
 const dir = "supabase/tests/database";
 const files =
@@ -26,15 +20,8 @@ const files =
         .sort()
         .map((f) => join(dir, f));
 
-// Supabase signs its database certificates with its own CA. Point DEV_DB_CA at the
-// downloaded CA file (Dashboard → Database settings → SSL) to verify the server.
-const ssl = process.env.DEV_DB_CA
-  ? { ca: readFileSync(process.env.DEV_DB_CA, "utf8") }
-  : { rejectUnauthorized: false };
-
-const client = new pg.Client({ connectionString: url, ssl });
-await client.connect();
-console.log(`pgTAP on ${new URL(url).host}\n`);
+const { client, host } = await connectDevDb();
+console.log(`pgTAP on ${host}\n`);
 
 let failed = 0;
 

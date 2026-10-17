@@ -1,13 +1,17 @@
 import { difficultyBand, difficultyColors } from '@akyatph/ui-tokens';
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { TrailImage } from '@/components/trail-image';
+import { Badge, Button, Card, Icon } from '@/components/ui';
+import { Radius, Shadow, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { formatDate, peso, plural, tripLabel } from '@/lib/format';
 
 export type TrailSummary = {
   id: string;
+  slug: string;
   name: string;
   province: string;
   municipality: string | null;
@@ -15,90 +19,274 @@ export type TrailSummary = {
   difficulty: number;
   typical_days: number;
   summary: string | null;
+  status: 'open' | 'restricted' | 'closed';
+  /** Earliest bookable trip date (YYYY-MM-DD), if any. */
+  nextTrip: string | null;
+  /** Lowest price per hiker among bookable trips. */
+  fromPrice: number | null;
 };
 
-const BAND_LABEL = { minor: 'Minor', moderate: 'Moderate', major: 'Major' } as const;
+export type TripSummary = {
+  id: string;
+  title: string;
+  start_date: string;
+  end_date: string;
+  price_php: number;
+  seatsLeft: number;
+  operator: string;
+  trail: Pick<TrailSummary, 'slug' | 'name'>;
+};
 
-export function TrailCard({ trail }: { trail: TrailSummary }) {
-  const theme = useTheme();
-  const band = difficultyBand(trail.difficulty);
-  const place = [trail.municipality, trail.province].filter(Boolean).join(', ');
+export const BAND_LABEL = { minor: 'Minor', moderate: 'Moderate', major: 'Major' } as const;
 
+export function place(trail: { municipality: string | null; province: string }) {
+  return [trail.municipality, trail.province].filter(Boolean).join(', ');
+}
+
+export function masl(value: number) {
+  return `${value.toLocaleString('en-PH')} MASL`;
+}
+
+/** "MINOR 3/9" with the band's color. On a photo it sits on a dark pill. */
+export function DifficultyBadge({
+  difficulty,
+  onPhoto,
+}: {
+  difficulty: number;
+  onPhoto?: boolean;
+}) {
+  const band = difficultyBand(difficulty);
+  if (!onPhoto) {
+    return <Badge label={`${BAND_LABEL[band]} ${difficulty}/9`} dot={difficultyColors[band]} />;
+  }
   return (
-    <ThemedView type="backgroundElement" style={[styles.card, { borderColor: theme.border }]}>
-      <View style={styles.header}>
-        <ThemedText type="smallBold" style={styles.name}>
-          {trail.name}
-        </ThemedText>
-        <Text
-          style={[
-            styles.badge,
-            { color: difficultyColors[band], borderColor: difficultyColors[band] },
-          ]}>
-          {BAND_LABEL[band].toUpperCase()} {trail.difficulty}/9
-        </Text>
-      </View>
-      <ThemedText type="small" themeColor="textSecondary">
-        {place}
+    <View style={styles.photoBadge}>
+      <View
+        style={[
+          styles.dot,
+          { backgroundColor: band === 'minor' ? '#74C69D' : difficultyColors[band] },
+        ]}
+      />
+      <ThemedText type="label" style={styles.onPhoto}>
+        {`${BAND_LABEL[band]} ${difficulty}/9`.toUpperCase()}
       </ThemedText>
-      {trail.summary ? (
-        <ThemedText type="small" numberOfLines={3}>
-          {trail.summary}
+    </View>
+  );
+}
+
+/** Frosted "▲ 2,922 MASL · Bokod, Benguet" chip for the bottom of a photo. */
+export function AltitudeChip({ value, where }: { value: number; where?: string }) {
+  return (
+    <View style={styles.altitude}>
+      <Icon name="triangle" size={10} color="accent" />
+      <ThemedText type="label" themeColor="accent">
+        {masl(value)}
+      </ThemedText>
+      {where ? (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.shrink}>
+          · {where}
         </ThemedText>
       ) : null}
-      <View style={styles.footer}>
-        <Text
-          style={[styles.chip, { backgroundColor: theme.warmBackground, color: theme.warmText }]}>
-          ▲ {trail.masl.toLocaleString('en-PH')} MASL
-        </Text>
-        <ThemedText type="small" themeColor="textSecondary">
-          {trail.typical_days === 1 ? 'Day hike' : `${trail.typical_days} days`}
+    </View>
+  );
+}
+
+/** Featured summit card: photo, difficulty, altitude, and the next trip. */
+export function TrailCard({ trail, width }: { trail: TrailSummary; width: number }) {
+  const theme = useTheme();
+  const where = place(trail);
+
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${trail.name}, ${where}`}
+      onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trail.slug } })}
+      style={({ pressed }) => [
+        styles.card,
+        Shadow.card,
+        { width, backgroundColor: theme.card, borderColor: theme.border },
+        pressed && styles.pressed,
+      ]}>
+      <TrailImage slug={trail.slug} style={styles.photo}>
+        <View style={styles.photoTop}>
+          <DifficultyBadge difficulty={trail.difficulty} onPhoto />
+          {trail.status !== 'open' ? (
+            <Badge
+              label={trail.status === 'closed' ? 'Closed' : 'Restricted'}
+              tone="accent"
+              icon="alert-outline"
+            />
+          ) : null}
+        </View>
+        <View style={styles.photoBottom}>
+          <AltitudeChip value={trail.masl} where={where} />
+        </View>
+      </TrailImage>
+      <View style={styles.body}>
+        <ThemedText type="headline" themeColor="textHeading" numberOfLines={1}>
+          {trail.name}
         </ThemedText>
+        {trail.summary ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {trail.summary}
+          </ThemedText>
+        ) : null}
+        <View style={[styles.shelf, { backgroundColor: theme.surfaceLow }]}>
+          {trail.nextTrip && trail.fromPrice !== null ? (
+            <>
+              <View>
+                <ThemedText type="small" themeColor="textMuted">
+                  Next trip
+                </ThemedText>
+                <ThemedText type="smallStrong">{formatDate(trail.nextTrip)}</ThemedText>
+              </View>
+              <View style={styles.end}>
+                <ThemedText type="bodyStrong" themeColor="accent">
+                  {peso(trail.fromPrice)}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textMuted">
+                  / person
+                </ThemedText>
+              </View>
+            </>
+          ) : (
+            <ThemedText type="small" themeColor="textMuted">
+              No trips scheduled yet
+            </ThemedText>
+          )}
+        </View>
       </View>
-    </ThemedView>
+    </Pressable>
+  );
+}
+
+/** Seats-left tag. Few seats get urgency; full trips go quiet. */
+export function SeatsBadge({ left }: { left: number }) {
+  const theme = useTheme();
+  if (left <= 0) return <Badge label="Full" />;
+  if (left <= 3) {
+    return (
+      <Badge
+        label={left === 1 ? 'Last seat!' : `Only ${left} seats left!`}
+        tone="danger"
+        dot={theme.danger}
+      />
+    );
+  }
+  return <Badge label={`${plural(left, 'seat')} open`} dot={theme.success} />;
+}
+
+/** Upcoming departure: photo, date, operator, price, seats, and a book button. */
+export function TripCard({ trip }: { trip: TripSummary }) {
+  const urgent = trip.seatsLeft > 0 && trip.seatsLeft <= 3;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trip.trail.slug } })}
+      style={({ pressed }) => pressed && styles.pressed}>
+      <Card style={styles.trip}>
+        <View style={styles.tripTop}>
+          <TrailImage slug={trip.trail.slug} style={styles.thumb} />
+          <View style={styles.tripText}>
+            <ThemedText type="label" themeColor="accent">
+              {tripLabel(trip.start_date, trip.end_date).toUpperCase()}
+            </ThemedText>
+            <ThemedText type="headlineSm" themeColor="textHeading" numberOfLines={2}>
+              {trip.title}
+            </ThemedText>
+            <View style={styles.operator}>
+              <Icon name="check-decagram" size={14} color="success" />
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                {trip.operator}
+              </ThemedText>
+            </View>
+          </View>
+          <ThemedText type="price" themeColor="accent">
+            {peso(trip.price_php)}
+          </ThemedText>
+        </View>
+        <View style={styles.tripBottom}>
+          <SeatsBadge left={trip.seatsLeft} />
+          {trip.seatsLeft > 0 ? (
+            <Button
+              size="sm"
+              variant={urgent ? 'accent' : 'primary'}
+              icon={urgent ? 'lightning-bolt' : 'calendar-check-outline'}
+              label="Book now"
+              onPress={() =>
+                router.push({ pathname: '/book/[expeditionId]', params: { expeditionId: trip.id } })
+              }
+            />
+          ) : null}
+        </View>
+      </Card>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  pressed: { opacity: 0.85 },
+  shrink: { flexShrink: 1 },
   card: {
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: Spacing.three,
-    gap: Spacing.two,
+    borderRadius: Radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
   },
-  header: {
+  photo: { height: 176 },
+  photoTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    gap: Spacing.two,
+    padding: Spacing.three - 4,
   },
-  name: {
-    flex: 1,
-    fontSize: 18,
-    lineHeight: 24,
+  photoBottom: {
+    position: 'absolute',
+    left: Spacing.three - 4,
+    right: Spacing.three - 4,
+    bottom: Spacing.three - 4,
+    flexDirection: 'row',
   },
-  badge: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 2,
-    overflow: 'hidden',
-  },
-  footer: {
+  photoBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    paddingTop: Spacing.one,
+    gap: 6,
+    backgroundColor: 'rgba(1, 45, 29, 0.85)',
+    borderRadius: Radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
-  chip: {
-    fontSize: 12,
-    fontWeight: '700',
-    borderRadius: 999,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 4,
-    overflow: 'hidden',
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  onPhoto: { color: '#FFFFFF' },
+  altitude: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flexShrink: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: Radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  body: { padding: Spacing.three, gap: 6 },
+  shelf: {
+    marginTop: Spacing.two,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.three - 4,
+    paddingVertical: Spacing.two + 2,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  end: { alignItems: 'flex-end' },
+  trip: { gap: Spacing.three },
+  tripTop: { flexDirection: 'row', gap: Spacing.three - 4, alignItems: 'flex-start' },
+  thumb: { width: 56, height: 56, borderRadius: Radius.md },
+  tripText: { flex: 1, gap: 3 },
+  operator: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  tripBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.two,
   },
 });

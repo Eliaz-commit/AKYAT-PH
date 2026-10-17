@@ -1,71 +1,30 @@
--- Local development data. Loaded by `supabase db reset`. Never run against production.
---
--- Test accounts (password: see "Local test accounts" in README.md):
---   admin@akyatph.test        platform admin
---   owner@summittrails.test   owner, Summit Trails Co. (verified operator)
---   owner@ridgeline.test      owner, Ridgeline Treks (pending verification)
---   hiker@akyatph.test        hiker with a confirmed Pulag booking
---   hiker2@akyatph.test       hiker with a held Ulap booking
+-- Catalog data: operators, guides, trails, waypoints, and trips. No accounts.
+-- Loaded by `supabase db reset`, and into the hosted dev project by `pnpm db:seed:remote`.
+-- Safe to run again: existing rows are kept, and trips nobody has booked get fresh dates.
 --
 -- Trail figures come from PinoyMountaineer (source_url on each row). Operators, guides,
 -- permit numbers and accreditation numbers are fictional demo data.
 
--- ── Users ───────────────────────────────────────────────────────────────────
-
-create function pg_temp.seed_user(p_id uuid, p_email text, p_name text)
-returns void
-language plpgsql
-as $$
-begin
-  insert into auth.users (
-    instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-    confirmation_token, recovery_token, email_change_token_new, email_change
-  ) values (
-    '00000000-0000-0000-0000-000000000000', p_id, 'authenticated', 'authenticated', p_email,
-    extensions.crypt('QFkdbMByhGa9UTEE', extensions.gen_salt('bf')), now(),
-    '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', p_name), now(), now(),
-    '', '', '', ''
-  );
-  insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
-  values (
-    gen_random_uuid(), p_id, p_id::text,
-    jsonb_build_object('sub', p_id::text, 'email', p_email, 'email_verified', true),
-    'email', now(), now(), now()
-  );
-end;
-$$;
-
-select pg_temp.seed_user('00000000-0000-4000-a000-000000000001', 'admin@akyatph.test', 'AkyatPH Admin');
-select pg_temp.seed_user('00000000-0000-4000-a000-000000000002', 'owner@summittrails.test', 'Carlo Bautista');
-select pg_temp.seed_user('00000000-0000-4000-a000-000000000003', 'owner@ridgeline.test', 'Ana Dizon');
-select pg_temp.seed_user('00000000-0000-4000-a000-000000000004', 'hiker@akyatph.test', 'Bea Ramirez');
-select pg_temp.seed_user('00000000-0000-4000-a000-000000000005', 'hiker2@akyatph.test', 'Marco Dela Cruz');
-
-update public.profiles set is_admin = true where id = '00000000-0000-4000-a000-000000000001';
-update public.profiles
-   set phone = '09171234567', emergency_contact_name = 'Paolo Ramirez', emergency_contact_phone = '09181234567'
- where id = '00000000-0000-4000-a000-000000000004';
-
 -- ── Operators and guides ────────────────────────────────────────────────────
+-- Owners are linked in 02_accounts.sql (local only).
 
 insert into public.operators (id, name, slug, contact_email, contact_phone, dot_accreditation_no,
                               mayors_permit_no, business_registration_no, verification_status,
-                              verified_at, verified_by, created_by)
+                              verified_at, created_by)
 values
   ('10000000-0000-4000-a000-000000000001', 'Summit Trails Co.', 'summit-trails', 'hello@summittrails.test',
-   '09170000001', 'DEMO-DOT-0001', 'DEMO-MP-0001', 'DEMO-DTI-0001', 'verified',
-   now(), '00000000-0000-4000-a000-000000000001', '00000000-0000-4000-a000-000000000002'),
+   '09170000001', 'DEMO-DOT-0001', 'DEMO-MP-0001', 'DEMO-DTI-0001', 'verified', now(), null),
   ('10000000-0000-4000-a000-000000000002', 'Ridgeline Treks', 'ridgeline-treks', 'hello@ridgeline.test',
-   '09170000002', null, null, 'DEMO-DTI-0002', 'pending',
-   null, null, '00000000-0000-4000-a000-000000000003');
+   '09170000002', null, null, 'DEMO-DTI-0002', 'pending', null, null)
+on conflict (id) do nothing;
 
 insert into public.guides (id, operator_id, full_name, accreditation_no, association)
 values
   ('20000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-000000000001',
    'Manuel Dapliyan', 'DEMO-GUIDE-001', 'Demo Kabayan Guides Association'),
   ('20000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-000000000001',
-   'Rosa Tindaan', 'DEMO-GUIDE-002', 'Demo Kabayan Guides Association');
+   'Rosa Tindaan', 'DEMO-GUIDE-002', 'Demo Kabayan Guides Association')
+on conflict (id) do nothing;
 
 -- ── Trails ──────────────────────────────────────────────────────────────────
 
@@ -90,10 +49,13 @@ values
   ('30000000-0000-4000-a000-000000000004', 'mt-ugo-traverse', 'Mt. Ugo Traverse', 'Mt. Ugo',
    'CAR', 'Benguet', 'Itogon', 2150, 5, '1-3', 2, '9-10',
    'Pine forest and ridgeline walking from Kayapa, Nueva Vizcaya, down to Brgy. Tinongdan in Itogon.',
-   null, 'https://www.pinoymountaineer.com/?p=1294', true);
+   null, 'https://www.pinoymountaineer.com/?p=1294', true)
+on conflict (id) do nothing;
 
+-- Waypoints have generated ids, so load them only for trails that have none yet.
 insert into public.waypoints (trail_id, kind, name, sort_order)
-values
+select w.trail_id::uuid, w.kind::public.waypoint_kind, w.name, w.sort_order
+from (values
   ('30000000-0000-4000-a000-000000000001', 'ranger_station', 'Ambangeg Ranger Station', 1),
   ('30000000-0000-4000-a000-000000000001', 'camp', 'Grassland campsite (Camp II)', 2),
   ('30000000-0000-4000-a000-000000000001', 'water', 'Water source near Camp II', 3),
@@ -105,7 +67,9 @@ values
   ('30000000-0000-4000-a000-000000000003', 'jump_off', 'Brgy. Ampucao', 1),
   ('30000000-0000-4000-a000-000000000003', 'summit', 'Mt. Ulap summit', 2),
   ('30000000-0000-4000-a000-000000000004', 'jump_off', 'Kayapa, Nueva Vizcaya', 1),
-  ('30000000-0000-4000-a000-000000000004', 'summit', 'Mt. Ugo summit', 2);
+  ('30000000-0000-4000-a000-000000000004', 'summit', 'Mt. Ugo summit', 2)
+) as w (trail_id, kind, name, sort_order)
+where not exists (select 1 from public.waypoints x where x.trail_id = w.trail_id::uuid);
 
 -- ── Expeditions (dates relative to today, so the seed never goes stale) ─────
 
@@ -143,40 +107,9 @@ values
   ('40000000-0000-4000-a000-000000000004', '30000000-0000-4000-a000-000000000004',
    '10000000-0000-4000-a000-000000000002', 'Ugo Traverse Long Weekend',
    public.manila_today() + 23, public.manila_today() + 24, 12, 4, 4200,
-   '[]', array['Transportation', 'Guide fees'], null, null, 'draft');
-
--- ── Bookings, made through the real functions ───────────────────────────────
-
-do $$
-declare
-  v_booking public.bookings;
-begin
-  -- Bea books two seats on the Pulag weekend and pays (mock).
-  perform set_config('request.jwt.claims',
-    '{"sub":"00000000-0000-4000-a000-000000000004","role":"authenticated"}', true);
-  v_booking := public.hold_seats(
-    '40000000-0000-4000-a000-000000000001',
-    '[{"full_name":"Bea Ramirez","birthdate":"1999-04-12","phone":"09171234567",
-       "emergency_contact_name":"Paolo Ramirez","emergency_contact_phone":"09181234567","is_booker":true},
-      {"full_name":"Paolo Ramirez","birthdate":"1997-11-03",
-       "emergency_contact_name":"Liza Ramirez","emergency_contact_phone":"09191234567"}]',
-    true);
-  perform public.mock_pay(v_booking.id);
-
-  -- Marco holds one seat on the Ulap day hike and hasn't paid yet.
-  perform set_config('request.jwt.claims',
-    '{"sub":"00000000-0000-4000-a000-000000000005","role":"authenticated"}', true);
-  perform public.hold_seats(
-    '40000000-0000-4000-a000-000000000002',
-    '[{"full_name":"Marco Dela Cruz","birthdate":"1995-06-21","emergency_contact_name":"Ella Dela Cruz",
-       "emergency_contact_phone":"09201234567","is_booker":true}]',
-    true);
-
-  -- Summit Trails' owner records the LGU endorsement for the Pulag trip.
-  perform set_config('request.jwt.claims',
-    '{"sub":"00000000-0000-4000-a000-000000000002","role":"authenticated"}', true);
-  perform public.advance_permit('40000000-0000-4000-a000-000000000001', 'pamb_pending', 'DEMO-LGU-2026-118');
-
-  perform set_config('request.jwt.claims', '', true);
-end;
-$$;
+   '[]', array['Transportation', 'Guide fees'], null, null, 'draft')
+on conflict (id) do update
+  set start_date = excluded.start_date,
+      end_date = excluded.end_date,
+      meeting_at = excluded.meeting_at
+  where public.expeditions.seats_taken = 0;

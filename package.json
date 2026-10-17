@@ -16,7 +16,9 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
+    "db:push:remote": "node --env-file-if-exists=.env.local scripts/db-push-remote.mjs",
     "db:test:remote": "node --env-file-if-exists=.env.local scripts/db-test-remote.mjs",
+    "db:seed:remote": "node --env-file-if-exists=.env.local scripts/db-seed-remote.mjs",
     "db:types": "supabase gen types typescript --local > packages/db/src/database.types.ts",
     "db:types:remote": "supabase gen types typescript --linked > packages/db/src/database.types.ts"
   },

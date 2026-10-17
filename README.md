@@ -40,7 +40,7 @@ Supabase Studio runs at http://127.0.0.1:54323 and the email inbox (Mailpit) at 
 ## Hosted dev database (no Docker)
 
 For machines without Docker, a free Supabase project stands in for the local database.
-It holds the schema only: no seed, because the seed's test accounts share a published password.
+It gets the schema and the catalog seed (trails and trips), but never the test accounts, which share a published password. Sign up in the app to get a hiker account there.
 
 1. On [supabase.com](https://supabase.com/dashboard), create a project named `akyatph-dev` in the Southeast Asia (Singapore) region. Save the database password in your password manager.
 2. Link and push the migrations. `link` and `db push` ask for the database password.
@@ -52,17 +52,31 @@ It holds the schema only: no seed, because the seed's test accounts share a publ
    ```
 
 3. Copy `.env.example` to `.env.local` and fill in `DEV_DB_URL` from **Connect → Session pooler**.
-4. Run the tests. Each file runs in a transaction that is rolled back, so nothing is kept.
+4. Load the catalog, then run the tests. Each test file runs in a transaction that is rolled back, so tests leave nothing behind.
 
    ```bash
+   pnpm db:seed:remote
    pnpm db:test:remote
    ```
 
-After adding a migration, run `pnpm exec supabase db push` again, then `pnpm db:types:remote` to regenerate types from the hosted schema.
+5. Point the apps at the hosted project. In `apps/mobile/.env`, set `EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the publishable key from **Project Settings → API Keys**. For sign-up to work without email links, turn off **Authentication → Sign In / Providers → Email → Confirm email** on the dev project.
+
+After adding a migration, run `pnpm db:push:remote`, then `pnpm db:types:remote` to regenerate types from the hosted schema.
+
+### Medical file purge
+
+The `purge-medical-files` Edge Function deletes medical certificates `app_config.medical_retention_days` after the trip ends. pg_cron calls it daily at 03:00 Manila. Deploy it with `pnpm exec supabase functions deploy purge-medical-files --use-api`, then store its URL and the project's `default` secret key (**Project Settings → API Keys**) in Vault once, from the SQL editor:
+
+```sql
+select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/purge-medical-files', 'purge_medical_files_url');
+select vault.create_secret('<default secret key>', 'service_role_key');
+```
+
+The function only accepts the key its runtime holds as `SUPABASE_SERVICE_ROLE_KEY`, so after rotating the secret key, update the Vault copy with `vault.update_secret`. Each run's counts land in `net._http_response`.
 
 ## Local test accounts
 
-Created by `supabase/seed.sql`, local database only. All use the password `QFkdbMByhGa9UTEE`.
+Created by `supabase/seeds/02_accounts.sql`, local database only. All use the password `QFkdbMByhGa9UTEE`.
 
 | Email                   | Role                                          |
 | ----------------------- | --------------------------------------------- |
@@ -94,5 +108,7 @@ design/stitch      Screenshots of the Stitch designs
 | `pnpm db:reset`                  | Rebuild the local database from migrations and seed |
 | `pnpm db:test`                   | Run the pgTAP tests in `supabase/tests`             |
 | `pnpm db:types`                  | Regenerate TypeScript types from the local schema   |
+| `pnpm db:push:remote`            | Apply new migrations to the hosted dev database     |
 | `pnpm db:test:remote`            | Run the pgTAP tests on the hosted dev database      |
+| `pnpm db:seed:remote`            | Load trails and trips into the hosted dev database  |
 | `pnpm db:types:remote`           | Regenerate TypeScript types from the hosted schema  |

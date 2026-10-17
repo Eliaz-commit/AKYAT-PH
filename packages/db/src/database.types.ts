@@ -943,6 +943,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      clear_purged_medical_paths: { Args: never; Returns: number }
       confirm_booking_payment: {
         Args: {
           p_amount_php: number
@@ -1009,7 +1010,15 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_operator_member: { Args: { p_operator_id: string }; Returns: boolean }
       is_operator_owner: { Args: { p_operator_id: string }; Returns: boolean }
+      list_expired_medical_files: {
+        Args: { p_limit?: number }
+        Returns: string[]
+      }
       manila_today: { Args: never; Returns: string }
+      medical_files_on_hold: {
+        Args: { p_participant_id: string }
+        Returns: boolean
+      }
       mock_pay: {
         Args: { p_booking_id: string }
         Returns: {
@@ -1046,6 +1055,7 @@ export type Database = {
         Args: { p_name: string }
         Returns: Record<string, unknown>
       }
+      request_medical_purge: { Args: never; Returns: number }
       review_clearance: {
         Args: {
           p_clearance_id: string

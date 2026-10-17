@@ -3,7 +3,7 @@
 Two-sided hiking platform for the Philippines. Scope, data model, decisions, and roadmap live in the design doc:
 https://claude.ai/code/artifact/028d21fb-6439-4bf3-bb47-fc0d8e43763c. Designs are in Stitch project `7024264219031896182`.
 
-Current phase: 2 (Foundation). Gate: `pnpm db:test` passes for every role.
+Current phase: 3 (Hiker loop). Gate: a hiker books a seat end to end on a phone. Phase 2 (Foundation) passed with every pgTAP test green.
 
 ## Framework versions are newer than training data
 
@@ -29,4 +29,4 @@ Participants' birthdates, contacts, and medical files are sensitive personal inf
 
 `pnpm typecheck`, `pnpm lint`, `pnpm db:reset`, `pnpm db:test`, `pnpm db:types`. See README.md for first-run setup.
 
-This machine has no Docker, so the local database commands don't run here. Use the hosted dev project instead: `pnpm exec supabase db push` applies migrations, `pnpm db:test:remote` runs the pgTAP tests, `pnpm db:types:remote` regenerates types.
+This machine has no Docker, so the local database commands don't run here. Use the hosted dev project instead: `pnpm db:push:remote` applies migrations, `pnpm db:seed:remote` loads trails and trips, `pnpm db:test:remote` runs the pgTAP tests, `pnpm db:types:remote` regenerates types.
