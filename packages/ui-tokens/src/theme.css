@@ -1,0 +1,43 @@
+/* Cordillera Canopy tokens for Tailwind CSS v4. Keep in sync with index.ts.
+   Import after `@import "tailwindcss";` in the app's global stylesheet. */
+
+@theme {
+  --color-primary: #1b4332;
+  --color-primary-hover: #2d6a4f;
+  --color-primary-active: #143326;
+  --color-primary-soft: #c1ecd4;
+
+  --color-terracotta: #c2410c;
+  --color-terracotta-hover: #b45309;
+
+  --color-amber: #d97706;
+  --color-amber-text: #b45309;
+  --color-amber-soft: #fef3c7;
+  --color-amber-border: #fde68a;
+
+  --color-surface: #f8f9fa;
+  --color-surface-elevated: #ffffff;
+  --color-surface-sunken: #f3f4f6;
+  --color-surface-warm: #fef3c7;
+
+  --color-ink: #0f172a;
+  --color-body: #1f2937;
+  --color-muted: #64748b;
+
+  --color-line: #e2e8f0;
+  --color-line-strong: #cbd5e1;
+  --color-input: #d1d5db;
+
+  --color-success: #2d6a4f;
+  --color-danger: #dc2626;
+
+  --font-headline:
+    var(--font-plus-jakarta-sans), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 1rem;
+  --radius-sheet: 1.5rem;
+
+  --shadow-raised: 0 8px 24px -4px rgb(27 67 50 / 0.08), 0 2px 6px -1px rgb(27 67 50 / 0.04);
+  --shadow-modal: 0 20px 35px -8px rgb(15 23 42 / 0.16), 0 4px 12px -2px rgb(15 23 42 / 0.08);
+}

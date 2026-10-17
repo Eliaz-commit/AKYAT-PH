@@ -1,0 +1,1317 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+  public: {
+    Tables: {
+      app_config: {
+        Row: {
+          hold_minutes: number
+          id: boolean
+          max_party_size: number
+          medical_retention_days: number
+          payments_mode: string
+        }
+        Insert: {
+          hold_minutes?: number
+          id?: boolean
+          max_party_size?: number
+          medical_retention_days?: number
+          payments_mode?: string
+        }
+        Update: {
+          hold_minutes?: number
+          id?: boolean
+          max_party_size?: number
+          medical_retention_days?: number
+          payments_mode?: string
+        }
+        Relationships: []
+      }
+      audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          detail: Json
+          id: number
+          subject_id: string | null
+          subject_table: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          detail?: Json
+          id?: never
+          subject_id?: string | null
+          subject_table: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          detail?: Json
+          id?: never
+          subject_id?: string | null
+          subject_table?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bookings: {
+        Row: {
+          booker_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          checked_in_at: string | null
+          confirmed_at: string | null
+          consent_at: string
+          created_at: string
+          expedition_id: string
+          hold_expires_at: string | null
+          id: string
+          reference: string
+          seats: number
+          status: Database["public"]["Enums"]["booking_status"]
+          total_php: number
+          updated_at: string
+        }
+        Insert: {
+          booker_id: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          checked_in_at?: string | null
+          confirmed_at?: string | null
+          consent_at: string
+          created_at?: string
+          expedition_id: string
+          hold_expires_at?: string | null
+          id?: string
+          reference?: string
+          seats: number
+          status?: Database["public"]["Enums"]["booking_status"]
+          total_php: number
+          updated_at?: string
+        }
+        Update: {
+          booker_id?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          checked_in_at?: string | null
+          confirmed_at?: string | null
+          consent_at?: string
+          created_at?: string
+          expedition_id?: string
+          hold_expires_at?: string | null
+          id?: string
+          reference?: string
+          seats?: number
+          status?: Database["public"]["Enums"]["booking_status"]
+          total_php?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_booker_id_fkey"
+            columns: ["booker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: false
+            referencedRelation: "expeditions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clearances: {
+        Row: {
+          created_at: string
+          file_path: string | null
+          id: string
+          kind: Database["public"]["Enums"]["clearance_kind"]
+          note: string | null
+          participant_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["clearance_status"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          file_path?: string | null
+          id?: string
+          kind: Database["public"]["Enums"]["clearance_kind"]
+          note?: string | null
+          participant_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["clearance_status"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          file_path?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["clearance_kind"]
+          note?: string | null
+          participant_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["clearance_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clearances_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clearances_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      expeditions: {
+        Row: {
+          capacity: number
+          created_at: string
+          end_date: string
+          id: string
+          inclusions: string[]
+          itinerary: Json
+          meeting_at: string | null
+          meeting_point: string | null
+          min_participants: number
+          operator_id: string
+          price_php: number
+          published_at: string | null
+          seats_taken: number
+          start_date: string
+          status: Database["public"]["Enums"]["expedition_status"]
+          title: string
+          trail_id: string
+          updated_at: string
+        }
+        Insert: {
+          capacity: number
+          created_at?: string
+          end_date: string
+          id?: string
+          inclusions?: string[]
+          itinerary?: Json
+          meeting_at?: string | null
+          meeting_point?: string | null
+          min_participants?: number
+          operator_id: string
+          price_php: number
+          published_at?: string | null
+          seats_taken?: number
+          start_date: string
+          status?: Database["public"]["Enums"]["expedition_status"]
+          title: string
+          trail_id: string
+          updated_at?: string
+        }
+        Update: {
+          capacity?: number
+          created_at?: string
+          end_date?: string
+          id?: string
+          inclusions?: string[]
+          itinerary?: Json
+          meeting_at?: string | null
+          meeting_point?: string | null
+          min_participants?: number
+          operator_id?: string
+          price_php?: number
+          published_at?: string | null
+          seats_taken?: number
+          start_date?: string
+          status?: Database["public"]["Enums"]["expedition_status"]
+          title?: string
+          trail_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expeditions_operator_id_fkey"
+            columns: ["operator_id"]
+            isOneToOne: false
+            referencedRelation: "operators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expeditions_trail_id_fkey"
+            columns: ["trail_id"]
+            isOneToOne: false
+            referencedRelation: "trails"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      guides: {
+        Row: {
+          accreditation_no: string | null
+          association: string | null
+          created_at: string
+          full_name: string
+          id: string
+          operator_id: string
+          phone: string | null
+          user_id: string | null
+        }
+        Insert: {
+          accreditation_no?: string | null
+          association?: string | null
+          created_at?: string
+          full_name: string
+          id?: string
+          operator_id: string
+          phone?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          accreditation_no?: string | null
+          association?: string | null
+          created_at?: string
+          full_name?: string
+          id?: string
+          operator_id?: string
+          phone?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guides_operator_id_fkey"
+            columns: ["operator_id"]
+            isOneToOne: false
+            referencedRelation: "operators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guides_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operator_members: {
+        Row: {
+          created_at: string
+          operator_id: string
+          role: Database["public"]["Enums"]["operator_member_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          operator_id: string
+          role?: Database["public"]["Enums"]["operator_member_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          operator_id?: string
+          role?: Database["public"]["Enums"]["operator_member_role"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operator_members_operator_id_fkey"
+            columns: ["operator_id"]
+            isOneToOne: false
+            referencedRelation: "operators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operator_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operators: {
+        Row: {
+          business_registration_no: string | null
+          contact_email: string | null
+          contact_phone: string | null
+          created_at: string
+          created_by: string | null
+          dot_accreditation_no: string | null
+          id: string
+          mayors_permit_no: string | null
+          name: string
+          slug: string
+          updated_at: string
+          verification_status: Database["public"]["Enums"]["operator_verification"]
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          business_registration_no?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          dot_accreditation_no?: string | null
+          id?: string
+          mayors_permit_no?: string | null
+          name: string
+          slug: string
+          updated_at?: string
+          verification_status?: Database["public"]["Enums"]["operator_verification"]
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          business_registration_no?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          dot_accreditation_no?: string | null
+          id?: string
+          mayors_permit_no?: string | null
+          name?: string
+          slug?: string
+          updated_at?: string
+          verification_status?: Database["public"]["Enums"]["operator_verification"]
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operators_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operators_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      participants: {
+        Row: {
+          birthdate: string
+          booking_id: string
+          created_at: string
+          emergency_contact_name: string
+          emergency_contact_phone: string
+          full_name: string
+          id: string
+          is_booker: boolean
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          birthdate: string
+          booking_id: string
+          created_at?: string
+          emergency_contact_name: string
+          emergency_contact_phone: string
+          full_name: string
+          id?: string
+          is_booker?: boolean
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          birthdate?: string
+          booking_id?: string
+          created_at?: string
+          emergency_contact_name?: string
+          emergency_contact_phone?: string
+          full_name?: string
+          id?: string
+          is_booker?: boolean
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "participants_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payments: {
+        Row: {
+          amount_php: number
+          booking_id: string
+          created_at: string
+          id: string
+          paid_at: string | null
+          provider: string
+          provider_ref: string
+          refunded_at: string | null
+          status: Database["public"]["Enums"]["payment_status"]
+        }
+        Insert: {
+          amount_php: number
+          booking_id: string
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          provider: string
+          provider_ref: string
+          refunded_at?: string | null
+          status?: Database["public"]["Enums"]["payment_status"]
+        }
+        Update: {
+          amount_php?: number
+          booking_id?: string
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          provider?: string
+          provider_ref?: string
+          refunded_at?: string | null
+          status?: Database["public"]["Enums"]["payment_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      permit_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          from_stage: Database["public"]["Enums"]["permit_stage"] | null
+          id: number
+          note: string | null
+          permit_id: string
+          to_stage: Database["public"]["Enums"]["permit_stage"]
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          from_stage?: Database["public"]["Enums"]["permit_stage"] | null
+          id?: never
+          note?: string | null
+          permit_id: string
+          to_stage: Database["public"]["Enums"]["permit_stage"]
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          from_stage?: Database["public"]["Enums"]["permit_stage"] | null
+          id?: never
+          note?: string | null
+          permit_id?: string
+          to_stage?: Database["public"]["Enums"]["permit_stage"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "permit_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "permit_events_permit_id_fkey"
+            columns: ["permit_id"]
+            isOneToOne: false
+            referencedRelation: "permits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      permits: {
+        Row: {
+          cleared_at: string | null
+          created_at: string
+          expedition_id: string
+          guide_id: string | null
+          id: string
+          lgu_ref: string | null
+          pamb_ref: string | null
+          rejected_reason: string | null
+          stage: Database["public"]["Enums"]["permit_stage"]
+          updated_at: string
+        }
+        Insert: {
+          cleared_at?: string | null
+          created_at?: string
+          expedition_id: string
+          guide_id?: string | null
+          id?: string
+          lgu_ref?: string | null
+          pamb_ref?: string | null
+          rejected_reason?: string | null
+          stage?: Database["public"]["Enums"]["permit_stage"]
+          updated_at?: string
+        }
+        Update: {
+          cleared_at?: string | null
+          created_at?: string
+          expedition_id?: string
+          guide_id?: string | null
+          id?: string
+          lgu_ref?: string | null
+          pamb_ref?: string | null
+          rejected_reason?: string | null
+          stage?: Database["public"]["Enums"]["permit_stage"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "permits_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: true
+            referencedRelation: "expeditions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "permits_guide_id_fkey"
+            columns: ["guide_id"]
+            isOneToOne: false
+            referencedRelation: "guides"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          emergency_contact_name: string | null
+          emergency_contact_phone: string | null
+          full_name: string
+          id: string
+          is_admin: boolean
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          full_name?: string
+          id: string
+          is_admin?: boolean
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          full_name?: string
+          id?: string
+          is_admin?: boolean
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      trails: {
+        Row: {
+          created_at: string
+          difficulty: number
+          elevation_profile: Json
+          hours_to_summit: string | null
+          id: string
+          is_published: boolean
+          masl: number
+          mountain: string
+          municipality: string | null
+          name: string
+          province: string
+          region: string
+          route: unknown
+          slug: string
+          source_url: string | null
+          status: Database["public"]["Enums"]["trail_status"]
+          summary: string | null
+          summit: unknown
+          trail_class: string | null
+          typical_days: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          difficulty: number
+          elevation_profile?: Json
+          hours_to_summit?: string | null
+          id?: string
+          is_published?: boolean
+          masl: number
+          mountain: string
+          municipality?: string | null
+          name: string
+          province: string
+          region: string
+          route?: unknown
+          slug: string
+          source_url?: string | null
+          status?: Database["public"]["Enums"]["trail_status"]
+          summary?: string | null
+          summit?: unknown
+          trail_class?: string | null
+          typical_days?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          difficulty?: number
+          elevation_profile?: Json
+          hours_to_summit?: string | null
+          id?: string
+          is_published?: boolean
+          masl?: number
+          mountain?: string
+          municipality?: string | null
+          name?: string
+          province?: string
+          region?: string
+          route?: unknown
+          slug?: string
+          source_url?: string | null
+          status?: Database["public"]["Enums"]["trail_status"]
+          summary?: string | null
+          summit?: unknown
+          trail_class?: string | null
+          typical_days?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      waypoints: {
+        Row: {
+          elevation_m: number | null
+          id: string
+          kind: Database["public"]["Enums"]["waypoint_kind"]
+          km_from_start: number | null
+          location: unknown
+          name: string
+          sort_order: number
+          trail_id: string
+        }
+        Insert: {
+          elevation_m?: number | null
+          id?: string
+          kind: Database["public"]["Enums"]["waypoint_kind"]
+          km_from_start?: number | null
+          location?: unknown
+          name: string
+          sort_order?: number
+          trail_id: string
+        }
+        Update: {
+          elevation_m?: number | null
+          id?: string
+          kind?: Database["public"]["Enums"]["waypoint_kind"]
+          km_from_start?: number | null
+          location?: unknown
+          name?: string
+          sort_order?: number
+          trail_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "waypoints_trail_id_fkey"
+            columns: ["trail_id"]
+            isOneToOne: false
+            referencedRelation: "trails"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      _cancel_booking: {
+        Args: { p_booking_id: string; p_reason: string }
+        Returns: {
+          booker_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          checked_in_at: string | null
+          confirmed_at: string | null
+          consent_at: string
+          created_at: string
+          expedition_id: string
+          hold_expires_at: string | null
+          id: string
+          reference: string
+          seats: number
+          status: Database["public"]["Enums"]["booking_status"]
+          total_php: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _cancel_expedition: {
+        Args: { p_expedition_id: string; p_reason: string }
+        Returns: undefined
+      }
+      advance_permit: {
+        Args: {
+          p_expedition_id: string
+          p_guide_id?: string
+          p_note?: string
+          p_ref?: string
+          p_to_stage: Database["public"]["Enums"]["permit_stage"]
+        }
+        Returns: {
+          cleared_at: string | null
+          created_at: string
+          expedition_id: string
+          guide_id: string | null
+          id: string
+          lgu_ref: string | null
+          pamb_ref: string | null
+          rejected_reason: string | null
+          stage: Database["public"]["Enums"]["permit_stage"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "permits"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      can_manage_booking: { Args: { p_booking_id: string }; Returns: boolean }
+      can_manage_expedition: {
+        Args: { p_expedition_id: string }
+        Returns: boolean
+      }
+      can_read_medical_file: { Args: { p_name: string }; Returns: boolean }
+      can_view_participant: {
+        Args: { p_participant_id: string }
+        Returns: boolean
+      }
+      can_view_permit: { Args: { p_permit_id: string }; Returns: boolean }
+      can_write_medical_file: { Args: { p_name: string }; Returns: boolean }
+      cancel_booking: {
+        Args: { p_booking_id: string; p_reason?: string }
+        Returns: {
+          booker_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          checked_in_at: string | null
+          confirmed_at: string | null
+          consent_at: string
+          created_at: string
+          expedition_id: string
+          hold_expires_at: string | null
+          id: string
+          reference: string
+          seats: number
+          status: Database["public"]["Enums"]["booking_status"]
+          total_php: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      cancel_expedition: {
+        Args: { p_expedition_id: string; p_reason: string }
+        Returns: {
+          capacity: number
+          created_at: string
+          end_date: string
+          id: string
+          inclusions: string[]
+          itinerary: Json
+          meeting_at: string | null
+          meeting_point: string | null
+          min_participants: number
+          operator_id: string
+          price_php: number
+          published_at: string | null
+          seats_taken: number
+          start_date: string
+          status: Database["public"]["Enums"]["expedition_status"]
+          title: string
+          trail_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "expeditions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      check_in_booking: {
+        Args: { p_booking_id: string }
+        Returns: {
+          booker_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          checked_in_at: string | null
+          confirmed_at: string | null
+          consent_at: string
+          created_at: string
+          expedition_id: string
+          hold_expires_at: string | null
+          id: string
+          reference: string
+          seats: number
+          status: Database["public"]["Enums"]["booking_status"]
+          total_php: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      confirm_booking_payment: {
+        Args: {
+          p_amount_php: number
+          p_booking_id: string
+          p_provider: string
+          p_provider_ref: string
+        }
+        Returns: {
+          booker_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          checked_in_at: string | null
+          confirmed_at: string | null
+          consent_at: string
+          created_at: string
+          expedition_id: string
+          hold_expires_at: string | null
+          id: string
+          reference: string
+          seats: number
+          status: Database["public"]["Enums"]["booking_status"]
+          total_php: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      expire_holds: { Args: never; Returns: number }
+      has_booking_on: { Args: { p_expedition_id: string }; Returns: boolean }
+      hold_seats: {
+        Args: {
+          p_consent: boolean
+          p_expedition_id: string
+          p_participants: Json
+        }
+        Returns: {
+          booker_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          checked_in_at: string | null
+          confirmed_at: string | null
+          consent_at: string
+          created_at: string
+          expedition_id: string
+          hold_expires_at: string | null
+          id: string
+          reference: string
+          seats: number
+          status: Database["public"]["Enums"]["booking_status"]
+          total_php: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      is_admin: { Args: never; Returns: boolean }
+      is_operator_member: { Args: { p_operator_id: string }; Returns: boolean }
+      is_operator_owner: { Args: { p_operator_id: string }; Returns: boolean }
+      manila_today: { Args: never; Returns: string }
+      mock_pay: {
+        Args: { p_booking_id: string }
+        Returns: {
+          booker_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          checked_in_at: string | null
+          confirmed_at: string | null
+          consent_at: string
+          created_at: string
+          expedition_id: string
+          hold_expires_at: string | null
+          id: string
+          reference: string
+          seats: number
+          status: Database["public"]["Enums"]["booking_status"]
+          total_php: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      new_booking_reference: { Args: never; Returns: string }
+      operator_is_verified: {
+        Args: { p_operator_id: string }
+        Returns: boolean
+      }
+      owns_booking: { Args: { p_booking_id: string }; Returns: boolean }
+      parse_medical_path: {
+        Args: { p_name: string }
+        Returns: Record<string, unknown>
+      }
+      review_clearance: {
+        Args: {
+          p_clearance_id: string
+          p_note?: string
+          p_status: Database["public"]["Enums"]["clearance_status"]
+        }
+        Returns: {
+          created_at: string
+          file_path: string | null
+          id: string
+          kind: Database["public"]["Enums"]["clearance_kind"]
+          note: string | null
+          participant_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["clearance_status"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "clearances"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      submit_medical_clearance: {
+        Args: { p_file_path: string; p_participant_id: string }
+        Returns: {
+          created_at: string
+          file_path: string | null
+          id: string
+          kind: Database["public"]["Enums"]["clearance_kind"]
+          note: string | null
+          participant_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["clearance_status"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "clearances"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      verify_operator: {
+        Args: {
+          p_note?: string
+          p_operator_id: string
+          p_status: Database["public"]["Enums"]["operator_verification"]
+        }
+        Returns: {
+          business_registration_no: string | null
+          contact_email: string | null
+          contact_phone: string | null
+          created_at: string
+          created_by: string | null
+          dot_accreditation_no: string | null
+          id: string
+          mayors_permit_no: string | null
+          name: string
+          slug: string
+          updated_at: string
+          verification_status: Database["public"]["Enums"]["operator_verification"]
+          verified_at: string | null
+          verified_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "operators"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+    }
+    Enums: {
+      booking_status:
+        | "held"
+        | "confirmed"
+        | "checked_in"
+        | "completed"
+        | "expired"
+        | "cancelled"
+        | "refunded"
+      clearance_kind: "medical" | "orientation" | "fees"
+      clearance_status: "missing" | "submitted" | "verified" | "rejected"
+      expedition_status: "draft" | "published" | "cancelled" | "completed"
+      operator_member_role: "owner" | "staff"
+      operator_verification: "pending" | "verified" | "rejected" | "suspended"
+      payment_status: "pending" | "succeeded" | "failed" | "refunded"
+      permit_stage:
+        | "lgu_pending"
+        | "pamb_pending"
+        | "guide_pending"
+        | "cleared"
+        | "rejected"
+      trail_status: "open" | "restricted" | "closed"
+      waypoint_kind:
+        | "jump_off"
+        | "ranger_station"
+        | "camp"
+        | "water"
+        | "summit"
+        | "viewpoint"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
+  public: {
+    Enums: {
+      booking_status: [
+        "held",
+        "confirmed",
+        "checked_in",
+        "completed",
+        "expired",
+        "cancelled",
+        "refunded",
+      ],
+      clearance_kind: ["medical", "orientation", "fees"],
+      clearance_status: ["missing", "submitted", "verified", "rejected"],
+      expedition_status: ["draft", "published", "cancelled", "completed"],
+      operator_member_role: ["owner", "staff"],
+      operator_verification: ["pending", "verified", "rejected", "suspended"],
+      payment_status: ["pending", "succeeded", "failed", "refunded"],
+      permit_stage: [
+        "lgu_pending",
+        "pamb_pending",
+        "guide_pending",
+        "cleared",
+        "rejected",
+      ],
+      trail_status: ["open", "restricted", "closed"],
+      waypoint_kind: [
+        "jump_off",
+        "ranger_station",
+        "camp",
+        "water",
+        "summit",
+        "viewpoint",
+      ],
+    },
+  },
+} as const
