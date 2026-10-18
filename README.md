@@ -74,6 +74,17 @@ select vault.create_secret('<default secret key>', 'service_role_key');
 
 The function only accepts the key its runtime holds as `SUPABASE_SERVICE_ROLE_KEY`, so after rotating the secret key, update the Vault copy with `vault.update_secret`. Each run's counts land in `net._http_response`.
 
+### Plant identification
+
+The Flora tab names plants with [Pl@ntNet](https://my.plantnet.org) through the `identify-plant` Edge Function, which keeps the API key off the phone. The free plan allows 500 identifications a day for the whole app, so each hiker gets 30 (`claim_plant_identification()`). Create a key at my.plantnet.org, then store it and deploy:
+
+```bash
+pnpm exec supabase secrets set PLANTNET_API_KEY=<your key>
+pnpm exec supabase functions deploy identify-plant --use-api
+```
+
+Until the secret is set, the function answers `503 not_configured`. Filipino names, the PH-endemic flag, and the descriptions come from the `public.flora` table, not Pl@ntNet.
+
 ## Local test accounts
 
 Created by `supabase/seeds/02_accounts.sql`, local database only. All use the password `QFkdbMByhGa9UTEE`.

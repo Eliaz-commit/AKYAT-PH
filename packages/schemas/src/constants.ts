@@ -34,3 +34,10 @@ export const HOLD_MINUTES = 15;
 export const MAX_PARTY_SIZE = 10;
 /** Medical files are deleted this many days after a trip ends (provisional, see design doc). */
 export const MEDICAL_RETENTION_DAYS = 30;
+
+/** What a plant photo shows (the plant_finds.organ check). 'auto' lets Pl@ntNet decide. */
+export const PLANT_ORGANS = ["flower", "leaf", "auto"] as const;
+export type PlantOrgan = (typeof PLANT_ORGANS)[number];
+
+/** Plant identifications each hiker gets per Manila day (enforced in claim_plant_identification()). */
+export const PLANT_IDS_PER_DAY = 30;

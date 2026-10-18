@@ -69,6 +69,12 @@ export default function RootLayout() {
           <Stack.Screen name="trail/[slug]" options={{ title: '' }} />
           <Stack.Screen name="book/[expeditionId]" options={{ title: 'Checkout' }} />
           <Stack.Screen name="booking/[id]" options={{ title: 'My booking' }} />
+          <Stack.Screen
+            name="scan"
+            options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }}
+          />
+          <Stack.Screen name="plant/result" options={{ title: '' }} />
+          <Stack.Screen name="find/[id]" options={{ title: '' }} />
         </Stack>
       </ThemeProvider>
     </SessionProvider>

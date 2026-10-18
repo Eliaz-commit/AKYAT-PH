@@ -23,6 +23,9 @@ export default function AppTabs() {
           <TabTrigger name="index" href="/" asChild>
             <TabButton icon="image-filter-hdr">Discover</TabButton>
           </TabTrigger>
+          <TabTrigger name="flora" href="/flora" asChild>
+            <TabButton icon="leaf">Flora</TabButton>
+          </TabTrigger>
           <TabTrigger name="bookings" href="/bookings" asChild>
             <TabButton icon="ticket-confirmation-outline">Bookings</TabButton>
           </TabTrigger>

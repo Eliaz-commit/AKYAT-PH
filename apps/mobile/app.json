@@ -26,6 +26,21 @@
     "plugins": [
       "expo-router",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "AkyatPH uses the camera to identify plants and flowers you see on the trail.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "AkyatPH opens your photos so you can identify a plant you photographed earlier.",
+          "cameraPermission": "AkyatPH uses the camera to identify plants and flowers you see on the trail.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#1B4332",

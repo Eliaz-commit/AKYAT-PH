@@ -302,6 +302,48 @@ export type Database = {
           },
         ]
       }
+      flora: {
+        Row: {
+          about: string | null
+          blooms: string | null
+          common_name: string | null
+          created_at: string
+          family: string
+          habitat: string | null
+          is_ph_endemic: boolean
+          local_name: string | null
+          plant_type: string | null
+          scientific_name: string
+          updated_at: string
+        }
+        Insert: {
+          about?: string | null
+          blooms?: string | null
+          common_name?: string | null
+          created_at?: string
+          family: string
+          habitat?: string | null
+          is_ph_endemic?: boolean
+          local_name?: string | null
+          plant_type?: string | null
+          scientific_name: string
+          updated_at?: string
+        }
+        Update: {
+          about?: string | null
+          blooms?: string | null
+          common_name?: string | null
+          created_at?: string
+          family?: string
+          habitat?: string | null
+          is_ph_endemic?: boolean
+          local_name?: string | null
+          plant_type?: string | null
+          scientific_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       guides: {
         Row: {
           accreditation_no: string | null
@@ -642,6 +684,92 @@ export type Database = {
           },
         ]
       }
+      plant_finds: {
+        Row: {
+          common_name: string | null
+          created_at: string
+          family: string | null
+          id: string
+          organ: string
+          other_matches: Json
+          photo_path: string
+          scientific_name: string
+          score: number
+          spotted_on: string
+          trail_id: string | null
+          user_id: string
+        }
+        Insert: {
+          common_name?: string | null
+          created_at?: string
+          family?: string | null
+          id?: string
+          organ?: string
+          other_matches?: Json
+          photo_path: string
+          scientific_name: string
+          score: number
+          spotted_on?: string
+          trail_id?: string | null
+          user_id?: string
+        }
+        Update: {
+          common_name?: string | null
+          created_at?: string
+          family?: string | null
+          id?: string
+          organ?: string
+          other_matches?: Json
+          photo_path?: string
+          scientific_name?: string
+          score?: number
+          spotted_on?: string
+          trail_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plant_finds_trail_id_fkey"
+            columns: ["trail_id"]
+            isOneToOne: false
+            referencedRelation: "trails"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plant_finds_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plant_id_usage: {
+        Row: {
+          count: number
+          day: string
+          user_id: string
+        }
+        Insert: {
+          count?: number
+          day: string
+          user_id: string
+        }
+        Update: {
+          count?: number
+          day?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plant_id_usage_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -943,6 +1071,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      claim_plant_identification: { Args: never; Returns: boolean }
       clear_purged_medical_paths: { Args: never; Returns: number }
       confirm_booking_payment: {
         Args: {

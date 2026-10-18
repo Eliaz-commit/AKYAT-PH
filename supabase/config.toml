@@ -391,6 +391,12 @@ deno_version = 2
 [functions.purge-medical-files]
 verify_jwt = false
 
+# The function claims an identification as the caller through PostgREST, which checks
+# the JWT, so anon callers are refused there. The gateway check would also reject the
+# browser's CORS preflight.
+[functions.identify-plant]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
