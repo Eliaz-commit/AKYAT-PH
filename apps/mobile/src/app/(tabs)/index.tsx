@@ -22,7 +22,7 @@ import {
   type TrailSummary,
   type TripSummary,
 } from '@/components/trail-card';
-import { AppHeader, Avatar, Badge, Icon, Notice } from '@/components/ui';
+import { AppHeader, Avatar, Badge, Button, Icon, Notice, type IconName } from '@/components/ui';
 import { BottomTabInset, MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { must, useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
@@ -32,6 +32,21 @@ import { supabase } from '@/lib/supabase';
 type Band = keyof typeof BAND_LABEL;
 const BANDS: (Band | 'all')[] = ['all', 'minor', 'moderate', 'major'];
 const BAND_RANGE = { minor: '1–3', moderate: '4–6', major: '7–9' } as const;
+
+/** Summit height bands, in meters above sea level. */
+const HEIGHTS = {
+  low: { label: 'Under 1,000 m', min: 0, max: 1000 },
+  mid: { label: '1,000–2,000 m', min: 1000, max: 2000 },
+  high: { label: '2,000 m+', min: 2000, max: Infinity },
+} as const;
+type Height = keyof typeof HEIGHTS;
+
+/** Provinces in the catalog, the busiest first. */
+function provincesOf(trails: TrailSummary[]): string[] {
+  const counts = new Map<string, number>();
+  for (const t of trails) counts.set(t.province, (counts.get(t.province) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([p]) => p);
+}
 
 async function fetchCatalog(): Promise<{ trails: TrailSummary[]; trips: TripSummary[] }> {
   const rows = must(
@@ -78,20 +93,33 @@ export default function DiscoverScreen() {
   const catalog = useLoader('catalog', fetchCatalog);
   const [query, setQuery] = useState('');
   const [band, setBand] = useState<Band | 'all'>('all');
+  const [province, setProvince] = useState<string | null>(null);
+  const [height, setHeight] = useState<Height | null>(null);
 
+  const all = catalog.data?.trails ?? [];
+  const provinces = provincesOf(all);
   const q = query.trim().toLowerCase();
-  const trails = (catalog.data?.trails ?? []).filter(
+  const narrowed = band !== 'all' || !!province || !!height;
+  const trails = all.filter(
     (t) =>
       (band === 'all' || difficultyBand(t.difficulty) === band) &&
+      (!province || t.province === province) &&
+      (!height || (t.masl >= HEIGHTS[height].min && t.masl < HEIGHTS[height].max)) &&
       (!q || `${t.name} ${t.province} ${t.municipality ?? ''}`.toLowerCase().includes(q)),
   );
   const shownSlugs = new Set(trails.map((t) => t.slug));
   const trips = (catalog.data?.trips ?? []).filter(
     (t) =>
       shownSlugs.has(t.trail.slug) ||
-      (!!q && band === 'all' && `${t.title} ${t.operator}`.toLowerCase().includes(q)),
+      (!!q && !narrowed && `${t.title} ${t.operator}`.toLowerCase().includes(q)),
   );
-  const filtered = !!q || band !== 'all';
+  const filtered = !!q || narrowed;
+  const clearFilters = () => {
+    setQuery('');
+    setBand('all');
+    setProvince(null);
+    setHeight(null);
+  };
   const cardWidth = Math.min(width * 0.8, 320);
   const name = session?.user.user_metadata?.full_name;
 
@@ -139,41 +167,69 @@ export default function DiscoverScreen() {
             ) : null}
           </View>
 
+          {provinces.length > 1 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.bleed}
+              contentContainerStyle={styles.chips}>
+              <View
+                style={styles.chipGroup}
+                accessibilityRole="radiogroup"
+                accessibilityLabel="Region">
+                <Chip
+                  label="Anywhere"
+                  icon="map-marker-outline"
+                  selected={!province}
+                  onPress={() => setProvince(null)}
+                />
+                {provinces.map((p) => (
+                  <Chip
+                    key={p}
+                    label={p}
+                    selected={p === province}
+                    onPress={() => setProvince(p === province ? null : p)}
+                  />
+                ))}
+              </View>
+            </ScrollView>
+          ) : null}
+
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.bleed}
-            contentContainerStyle={styles.chips}
-            accessibilityRole="radiogroup">
-            {BANDS.map((b) => {
-              const selected = b === band;
-              return (
-                <Pressable
+            contentContainerStyle={styles.chips}>
+            <View
+              style={styles.chipGroup}
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Difficulty">
+              {BANDS.map((b) => (
+                <Chip
                   key={b}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
+                  label={b === 'all' ? 'All levels' : `${BAND_LABEL[b]} ${BAND_RANGE[b]}`}
+                  icon={b === 'all' ? 'tune-variant' : undefined}
+                  dot={b === 'all' ? undefined : difficultyColors[b]}
+                  selected={b === band}
                   onPress={() => setBand(b)}
-                  style={[
-                    styles.chip,
-                    { backgroundColor: selected ? theme.primary : theme.surfaceLow },
-                  ]}>
-                  {b === 'all' ? (
-                    <Icon
-                      name="tune-variant"
-                      size={16}
-                      color={selected ? 'onPrimary' : 'textSecondary'}
-                    />
-                  ) : (
-                    <View style={[styles.chipDot, { backgroundColor: difficultyColors[b] }]} />
-                  )}
-                  <ThemedText
-                    type="smallStrong"
-                    themeColor={selected ? 'onPrimary' : 'textSecondary'}>
-                    {b === 'all' ? 'All levels' : `${BAND_LABEL[b]} ${BAND_RANGE[b]}`}
-                  </ThemedText>
-                </Pressable>
-              );
-            })}
+                />
+              ))}
+            </View>
+            <View style={[styles.chipDivider, { backgroundColor: theme.border }]} />
+            <View
+              style={styles.chipGroup}
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Summit height">
+              {(Object.keys(HEIGHTS) as Height[]).map((h) => (
+                <Chip
+                  key={h}
+                  label={HEIGHTS[h].label}
+                  icon="elevation-rise"
+                  selected={h === height}
+                  onPress={() => setHeight(h === height ? null : h)}
+                />
+              ))}
+            </View>
           </ScrollView>
 
           {catalog.loading ? (
@@ -207,10 +263,15 @@ export default function DiscoverScreen() {
                     <TrailCard key={t.id} trail={t} width={cardWidth} />
                   ))}
                 </ScrollView>
+              ) : filtered ? (
+                <View style={styles.empty}>
+                  <ThemedText themeColor="textSecondary">
+                    No trails match. Try another name or filter.
+                  </ThemedText>
+                  <Button label="Clear filters" variant="link" size="sm" onPress={clearFilters} />
+                </View>
               ) : (
-                <ThemedText themeColor="textSecondary">
-                  {filtered ? 'No trails match. Try another name or level.' : 'No trails yet.'}
-                </ThemedText>
+                <ThemedText themeColor="textSecondary">No trails yet.</ThemedText>
               )}
 
               <Notice icon="leaf" title="Medical certificate required">
@@ -244,6 +305,40 @@ export default function DiscoverScreen() {
   );
 }
 
+/** A filter pill. Tapping the selected one again clears it where the group allows. */
+function Chip({
+  label,
+  icon,
+  dot,
+  selected,
+  onPress,
+}: {
+  label: string;
+  icon?: IconName;
+  dot?: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const tint = selected ? 'onPrimary' : 'textSecondary';
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.chip, { backgroundColor: selected ? theme.primary : theme.surfaceLow }]}>
+      {icon ? (
+        <Icon name={icon} size={16} color={tint} />
+      ) : dot ? (
+        <View style={[styles.chipDot, { backgroundColor: dot }]} />
+      ) : null}
+      <ThemedText type="smallStrong" themeColor={tint}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1, flexDirection: 'row', justifyContent: 'center' },
   safeArea: { flex: 1, maxWidth: MaxContentWidth },
@@ -263,6 +358,9 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, ...Type.body, paddingVertical: 12 },
   bleed: { marginHorizontal: -Spacing.three, flexGrow: 0 },
   chips: { paddingHorizontal: Spacing.three, gap: Spacing.two },
+  chipGroup: { flexDirection: 'row', gap: Spacing.two },
+  chipDivider: { width: 1, alignSelf: 'stretch', marginVertical: 6 },
+  empty: { alignItems: 'flex-start', gap: Spacing.one },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

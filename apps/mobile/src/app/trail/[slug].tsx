@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ElevationProfile, km, parseProfile, profileStats } from '@/components/elevation-profile';
 import { ThemedText } from '@/components/themed-text';
 import { BAND_LABEL, SeatsBadge, masl, place } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
@@ -77,7 +78,7 @@ async function fetchTrail(slug: string) {
     await supabase
       .from('trails')
       .select(
-        'id, slug, name, mountain, province, municipality, masl, difficulty, trail_class, typical_days, hours_to_summit, summary, status, source_url, waypoints(id, kind, name, sort_order)',
+        'id, slug, name, mountain, province, municipality, masl, difficulty, trail_class, typical_days, hours_to_summit, summary, status, source_url, elevation_profile, waypoints(id, kind, name, sort_order, elevation_m, km_from_start)',
       )
       .eq('slug', slug)
       .order('sort_order', { referencedTable: 'waypoints' })
@@ -130,6 +131,12 @@ export default function TrailScreen() {
   const seatsLeft = trip ? trip.capacity - trip.seats_taken : 0;
   const itinerary = trip ? parseItinerary(trip.itinerary) : [];
   const days = [...new Set(itinerary.map((s) => s.day))].sort((a, b) => a - b);
+  const profile = parseProfile(trail.elevation_profile);
+  const climb = profile.length ? profileStats(profile) : null;
+  const toSummit = [
+    climb ? km(climb.km) : null,
+    trail.hours_to_summit ? `${trail.hours_to_summit} hrs` : null,
+  ].filter(Boolean);
 
   const stats: { icon: IconName; label: string; value: string; dot?: string }[] = [
     {
@@ -139,19 +146,22 @@ export default function TrailScreen() {
       dot: difficultyColors[band],
     },
     { icon: 'triangle-outline', label: 'Elevation', value: masl(trail.masl) },
+    ...(climb
+      ? [
+          {
+            icon: 'trending-up' as const,
+            label: 'Elevation gain',
+            value: `+${climb.gain.toLocaleString('en-PH')} m`,
+          },
+        ]
+      : []),
     {
       icon: 'calendar-range',
       label: 'Duration',
       value: trail.typical_days === 1 ? 'Day hike' : `${trail.typical_days} days`,
     },
-    ...(trail.hours_to_summit
-      ? [
-          {
-            icon: 'clock-outline' as const,
-            label: 'To summit',
-            value: `${trail.hours_to_summit} hrs`,
-          },
-        ]
+    ...(toSummit.length
+      ? [{ icon: 'clock-outline' as const, label: 'To summit', value: toSummit.join(' · ') }]
       : []),
     ...(trail.trail_class
       ? [{ icon: 'stairs-up' as const, label: 'Trail class', value: trail.trail_class }]
@@ -256,6 +266,10 @@ export default function TrailScreen() {
             </Card>
           ) : null}
 
+          {profile.length ? (
+            <ElevationProfile points={profile} waypoints={trail.waypoints} />
+          ) : null}
+
           {trail.waypoints.length ? (
             <Card style={styles.route}>
               <View style={styles.spread}>
@@ -294,8 +308,15 @@ export default function TrailScreen() {
                         {w.name}
                       </ThemedText>
                       <ThemedText type="small" themeColor={summit ? 'accent' : 'textMuted'}>
-                        {i === 0 ? 'Start · ' : ''}
-                        {kind.label}
+                        {[
+                          i === 0 ? `Start · ${kind.label}` : kind.label,
+                          w.km_from_start ? km(w.km_from_start) : null,
+                          w.elevation_m !== null
+                            ? `${w.elevation_m.toLocaleString('en-PH')} m`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </ThemedText>
                     </View>
                   </View>
