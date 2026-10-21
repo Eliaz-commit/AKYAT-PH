@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_PARTY_SIZE } from "./constants";
+import { MAX_PARTY_SIZE, TRAIL_STATUSES, WAYPOINT_KINDS } from "./constants";
 
 export * from "./constants";
 export * from "./dates";
@@ -128,3 +128,38 @@ export const expeditionInputSchema = z
     path: ["minParticipants"],
   });
 export type ExpeditionInput = z.infer<typeof expeditionInputSchema>;
+
+// An admin's edits to a trail in the catalog.
+export const trailInputSchema = z.object({
+  name: z.string().trim().min(3, "At least 3 characters").max(120),
+  slug: z
+    .string()
+    .trim()
+    .max(80)
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Lowercase words joined by hyphens, like mt-pulag-ambangeg"),
+  mountain: z.string().trim().min(2, "Enter the mountain").max(120),
+  region: z.string().trim().min(2, "Enter the region").max(60),
+  province: z.string().trim().min(2, "Enter the province").max(60),
+  municipality: optionalText(80),
+  masl: z.coerce.number().int().min(1, "Above sea level, in meters").max(3500),
+  difficulty: z.coerce.number().int().min(1).max(9),
+  trailClass: optionalText(20),
+  typicalDays: z.coerce.number().int().min(1).max(7),
+  hoursToSummit: optionalText(20),
+  summary: optionalText(1200),
+  sourceUrl: z
+    .url("Enter a full link, starting with https://")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  status: z.enum(TRAIL_STATUSES),
+  isPublished: z.boolean(),
+});
+export type TrailInput = z.infer<typeof trailInputSchema>;
+
+export const waypointInputSchema = z.object({
+  kind: z.enum(WAYPOINT_KINDS),
+  name: z.string().trim().min(2, "Name the stop").max(120),
+  elevationM: z.coerce.number().int().min(0).max(3500).nullable(),
+  kmFromStart: z.coerce.number().min(0).max(999).nullable(),
+});
+export type WaypointInput = z.infer<typeof waypointInputSchema>;

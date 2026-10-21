@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ExternalLink } from "lucide-react";
 import type { Enums } from "@akyatph/db";
 import { PageBody, PageHeader } from "@/components/dashboard/shell";
 import { Card, EmptyState, Skeleton } from "@/components/dashboard/ui";
 import { VerificationBadge } from "@/components/dashboard/verification-badge";
 import { requireAdmin } from "@/lib/auth";
 import { dateTime, formatDate, initials } from "@/lib/format";
+import { DOCUMENTS } from "@/lib/operator-documents";
 import { createClient } from "@/lib/supabase/server";
 import { DecisionButtons } from "./decision-buttons";
 
@@ -17,7 +19,7 @@ export default function AdminOperatorsPage() {
       <PageHeader
         crumbs={[{ href: "/admin", label: "Admin" }, { label: "Operators" }]}
         title="Operator verification"
-        description="Check each registration number with DOT, the LGU, and DTI or SEC before verifying. Verified operators can publish trips."
+        description="Open each uploaded document and check its number with DOT, the LGU, and DTI or SEC before verifying. Verified operators can publish trips."
       />
       <PageBody>
         <Suspense fallback={<Skeleton className="h-96" />}>
@@ -44,7 +46,7 @@ async function OperatorList() {
     supabase
       .from("operators")
       .select(
-        "id, name, slug, contact_email, contact_phone, dot_accreditation_no, mayors_permit_no, business_registration_no, verification_status, verified_at, created_at",
+        "id, name, slug, contact_email, contact_phone, dot_accreditation_no, mayors_permit_no, business_registration_no, dot_accreditation_file, mayors_permit_file, business_registration_file, verification_status, verified_at, created_at",
       )
       .order("created_at", { ascending: false }),
     supabase
@@ -110,6 +112,35 @@ async function OperatorList() {
                           value={[o.contact_email, o.contact_phone].filter(Boolean).join(" · ")}
                         />
                       </dl>
+                      <div className="mt-4">
+                        <p className="text-[11px] font-bold tracking-[0.06em] text-muted uppercase">
+                          Uploaded documents
+                        </p>
+                        <ul className="mt-1.5 flex flex-wrap gap-2">
+                          {DOCUMENTS.map((d) =>
+                            o[d.column] ? (
+                              <li key={d.kind}>
+                                <a
+                                  href={`/admin/operators/${o.id}/documents/${d.kind}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary hover:underline"
+                                >
+                                  {d.label}
+                                  <ExternalLink className="size-3" aria-hidden />
+                                </a>
+                              </li>
+                            ) : (
+                              <li
+                                key={d.kind}
+                                className="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-danger"
+                              >
+                                {d.label}: not uploaded
+                              </li>
+                            ),
+                          )}
+                        </ul>
+                      </div>
                       {decision && (decision.note || o.verified_at) && (
                         <p className="mt-3 rounded-lg bg-surface-sunken px-3 py-2 text-xs text-muted">
                           Last decision {dateTime(decision.at)}

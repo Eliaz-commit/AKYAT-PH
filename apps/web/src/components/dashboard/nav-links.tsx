@@ -8,7 +8,10 @@ import {
   Contact,
   Footprints,
   LayoutGrid,
+  Mountain,
+  ScrollText,
   Settings,
+  Ticket,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -22,6 +25,9 @@ const ICONS = {
   team: Contact,
   settings: Settings,
   operators: BadgeCheck,
+  trails: Mountain,
+  bookings: Ticket,
+  audit: ScrollText,
 } satisfies Record<string, LucideIcon>;
 
 export type NavItem = {

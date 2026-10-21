@@ -1,0 +1,257 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { FileUp, Timer, TimerOff } from "lucide-react";
+import { getBrowserClient } from "@/lib/supabase/client";
+import { useNowSeconds } from "@/lib/use-now";
+import { countdown, peso, plural } from "@/lib/format";
+import { cancelBooking, payBooking, submitMedicalCertificate } from "../actions";
+
+export function HoldCard({
+  bookingId,
+  holdExpiresAt,
+  seats,
+  total,
+  trailSlug,
+}: {
+  bookingId: string;
+  holdExpiresAt: string | null;
+  seats: number;
+  total: number;
+  trailSlug: string;
+}) {
+  const now = useNowSeconds();
+  // Unknown until the browser's clock is read, so the server and first render agree.
+  const secondsLeft =
+    now === null ? null : holdExpiresAt ? Date.parse(holdExpiresAt) / 1000 - now : 0;
+  const [pending, startTransition] = useTransition();
+  const [problem, setProblem] = useState<string>();
+  const lapsed = secondsLeft !== null && secondsLeft <= 0;
+
+  return (
+    <section className="rounded-card border border-amber-border bg-amber-soft p-5 text-amber-text">
+      {lapsed ? (
+        <div className="flex flex-wrap items-center gap-4">
+          <TimerOff className="size-8 shrink-0" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Your hold ran out</p>
+            <p className="text-sm">
+              The seats are going back on sale. Book again if there are still seats left.
+            </p>
+          </div>
+          <Link
+            href={`/trails/${trailSlug}`}
+            className="rounded-full border-[1.5px] border-amber-text px-4 py-2 text-sm font-semibold hover:bg-amber-border/40"
+          >
+            Back to the trail
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-bold tracking-[0.08em] uppercase">Step 2 of 2 · Payment</p>
+            <span className="rounded-full bg-white/70 px-2.5 py-0.5 text-xs font-bold">
+              Test mode
+            </span>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            <Timer className="size-9 shrink-0" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm">Seats held for</p>
+              {/* A timer role, so screen readers don't announce every tick. */}
+              <p className="font-headline text-3xl font-extrabold" role="timer">
+                {secondsLeft === null ? "--:--" : countdown(secondsLeft)}
+              </p>
+              <p className="text-sm">
+                Pay before the timer ends to confirm {plural(seats, "seat")}.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  const result = await payBooking(bookingId);
+                  setProblem(result.error);
+                })
+              }
+              className="h-12 rounded-full bg-terracotta px-6 font-semibold text-white transition-colors hover:bg-terracotta-hover disabled:opacity-60"
+            >
+              {pending ? "Paying…" : `Pay ${peso(total)}`}
+            </button>
+          </div>
+        </>
+      )}
+      {problem && (
+        <p role="alert" className="mt-3 text-sm font-semibold text-danger">
+          {problem}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Re-renders when the payment lands, the permit moves, or a certificate is reviewed. */
+export function BookingLive({
+  bookingId,
+  expeditionId,
+}: {
+  bookingId: string;
+  expeditionId: string;
+}) {
+  const router = useRouter();
+  const [connected, setConnected] = useState(false);
+
+  useEffect(() => {
+    const supabase = getBrowserClient();
+    let channel: ReturnType<typeof supabase.channel> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => router.refresh(), 300);
+    };
+    (async () => {
+      // Subscribe with the hiker's token, or RLS treats the socket as anonymous.
+      const { data } = await supabase.auth.getSession();
+      if (cancelled || !data.session) return;
+      await supabase.realtime.setAuth(data.session.access_token);
+      channel = supabase
+        .channel(`booking-${bookingId}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "bookings", filter: `id=eq.${bookingId}` },
+          refresh,
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "permits",
+            filter: `expedition_id=eq.${expeditionId}`,
+          },
+          refresh,
+        )
+        // RLS only sends this hiker's own clearances.
+        .on("postgres_changes", { event: "*", schema: "public", table: "clearances" }, refresh)
+        .subscribe((status) => setConnected(status === "SUBSCRIBED"));
+    })();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [router, bookingId, expeditionId]);
+
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary">
+      <span
+        className={`size-1.5 rounded-full ${connected ? "bg-primary-hover" : "bg-line-strong"}`}
+        aria-hidden
+      />
+      {connected ? "Live" : "Connecting…"}
+    </span>
+  );
+}
+
+// Medical certificates are sensitive personal information (RA 10173). They go to the
+// private medical-files bucket at <booking_id>/<participant_id>/<random>.<ext> and are
+// never logged. The stored name is random because file names often carry the hiker's name.
+const EXTENSIONS: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+};
+const MAX_BYTES = 10 * 1024 * 1024; // matches the bucket's file_size_limit
+
+export function MedicalUpload({
+  bookingId,
+  participantId,
+}: {
+  bookingId: string;
+  participantId: string;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [pending, startTransition] = useTransition();
+  const [problem, setProblem] = useState<string>();
+
+  function upload(file: File) {
+    setProblem(undefined);
+    const extension = EXTENSIONS[file.type];
+    if (!extension) return setProblem("Choose a PDF, JPG, or PNG file.");
+    if (file.size > MAX_BYTES) return setProblem("Choose a file under 10 MB.");
+    const name = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const path = `${bookingId}/${participantId}/${name}.${extension}`;
+    startTransition(async () => {
+      const { error } = await getBrowserClient()
+        .storage.from("medical-files")
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (error) return setProblem("The file didn't upload. Check your connection and try again.");
+      const result = await submitMedicalCertificate(bookingId, participantId, path);
+      setProblem(result.error);
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <input
+        ref={input}
+        type="file"
+        accept="application/pdf,image/jpeg,image/png"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) upload(file);
+        }}
+      />
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => input.current?.click()}
+        className="inline-flex items-center gap-2 self-start rounded-full bg-danger px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+      >
+        <FileUp className="size-4" aria-hidden />
+        {pending ? "Uploading…" : "Upload medical certificate"}
+      </button>
+      {problem && (
+        <p role="alert" className="text-xs font-semibold text-danger">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function CancelBooking({ bookingId, held }: { bookingId: string; held: boolean }) {
+  const [pending, startTransition] = useTransition();
+  const [problem, setProblem] = useState<string>();
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => {
+          const question = held
+            ? "Cancel this booking? Your held seats go back on sale."
+            : "Cancel this booking? Your seats go back on sale and your payment is refunded in full.";
+          if (window.confirm(question)) {
+            startTransition(async () => setProblem((await cancelBooking(bookingId)).error));
+          }
+        }}
+        className="text-sm font-semibold text-danger hover:underline disabled:opacity-60"
+      >
+        {pending ? "Cancelling…" : "Cancel booking"}
+      </button>
+      {problem && (
+        <p role="alert" className="text-xs font-semibold text-danger">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}

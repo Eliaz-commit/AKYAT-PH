@@ -48,6 +48,9 @@ async function AdminNav() {
     <NavLinks
       items={[
         { href: "/admin/operators", label: "Operators", icon: "operators", badge: count ?? 0 },
+        { href: "/admin/trails", label: "Trails", icon: "trails" },
+        { href: "/admin/bookings", label: "Bookings", icon: "bookings" },
+        { href: "/admin/audit", label: "Audit log", icon: "audit" },
       ]}
     />
   );

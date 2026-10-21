@@ -15,6 +15,9 @@ export type Operator = {
   dot_accreditation_no: string | null;
   mayors_permit_no: string | null;
   business_registration_no: string | null;
+  dot_accreditation_file: string | null;
+  mayors_permit_file: string | null;
+  business_registration_file: string | null;
 };
 
 export type OperatorContext = {
@@ -24,7 +27,7 @@ export type OperatorContext = {
 };
 
 const OPERATOR_COLUMNS =
-  "id, name, slug, verification_status, contact_email, contact_phone, dot_accreditation_no, mayors_permit_no, business_registration_no";
+  "id, name, slug, verification_status, contact_email, contact_phone, dot_accreditation_no, mayors_permit_no, business_registration_no, dot_accreditation_file, mayors_permit_file, business_registration_file";
 
 /**
  * The operator the signed-in user works for, or null if they're signed out or haven't

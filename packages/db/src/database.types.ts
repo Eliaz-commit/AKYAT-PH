@@ -494,13 +494,16 @@ export type Database = {
       }
       operators: {
         Row: {
+          business_registration_file: string | null
           business_registration_no: string | null
           contact_email: string | null
           contact_phone: string | null
           created_at: string
           created_by: string | null
+          dot_accreditation_file: string | null
           dot_accreditation_no: string | null
           id: string
+          mayors_permit_file: string | null
           mayors_permit_no: string | null
           name: string
           slug: string
@@ -510,13 +513,16 @@ export type Database = {
           verified_by: string | null
         }
         Insert: {
+          business_registration_file?: string | null
           business_registration_no?: string | null
           contact_email?: string | null
           contact_phone?: string | null
           created_at?: string
           created_by?: string | null
+          dot_accreditation_file?: string | null
           dot_accreditation_no?: string | null
           id?: string
+          mayors_permit_file?: string | null
           mayors_permit_no?: string | null
           name: string
           slug: string
@@ -526,13 +532,16 @@ export type Database = {
           verified_by?: string | null
         }
         Update: {
+          business_registration_file?: string | null
           business_registration_no?: string | null
           contact_email?: string | null
           contact_phone?: string | null
           created_at?: string
           created_by?: string | null
+          dot_accreditation_file?: string | null
           dot_accreditation_no?: string | null
           id?: string
+          mayors_permit_file?: string | null
           mayors_permit_no?: string | null
           name?: string
           slug?: string
@@ -879,6 +888,7 @@ export type Database = {
           mountain: string
           municipality: string | null
           name: string
+          photo_path: string | null
           province: string
           region: string
           route: unknown
@@ -902,6 +912,7 @@ export type Database = {
           mountain: string
           municipality?: string | null
           name: string
+          photo_path?: string | null
           province: string
           region: string
           route?: unknown
@@ -925,6 +936,7 @@ export type Database = {
           mountain?: string
           municipality?: string | null
           name?: string
+          photo_path?: string | null
           province?: string
           region?: string
           route?: unknown
@@ -1016,6 +1028,32 @@ export type Database = {
         Returns: undefined
       }
       accept_operator_invite: { Args: { p_token: string }; Returns: string }
+      admin_cancel_booking: {
+        Args: { p_booking_id: string; p_reason: string }
+        Returns: {
+          booker_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          checked_in_at: string | null
+          confirmed_at: string | null
+          consent_at: string
+          created_at: string
+          expedition_id: string
+          hold_expires_at: string | null
+          id: string
+          reference: string
+          seats: number
+          status: Database["public"]["Enums"]["booking_status"]
+          total_php: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       advance_permit: {
         Args: {
           p_expedition_id: string
@@ -1271,6 +1309,7 @@ export type Database = {
         Args: { p_operator_id: string }
         Returns: boolean
       }
+      operator_of_document: { Args: { p_name: string }; Returns: string }
       operator_team: {
         Args: { p_operator_id: string }
         Returns: {
@@ -1366,13 +1405,16 @@ export type Database = {
           p_status: Database["public"]["Enums"]["operator_verification"]
         }
         Returns: {
+          business_registration_file: string | null
           business_registration_no: string | null
           contact_email: string | null
           contact_phone: string | null
           created_at: string
           created_by: string | null
+          dot_accreditation_file: string | null
           dot_accreditation_no: string | null
           id: string
+          mayors_permit_file: string | null
           mayors_permit_no: string | null
           name: string
           slug: string

@@ -28,6 +28,7 @@ import {
   timeAgo,
 } from "@/lib/format";
 import { requireOperator, type Operator } from "@/lib/operator";
+import { DOCUMENTS } from "@/lib/operator-documents";
 import {
   bookerName,
   getActiveBookings,
@@ -265,9 +266,7 @@ async function Overview() {
       </header>
 
       <PageBody className="flex flex-col gap-6">
-        {operator.verification_status !== "verified" && (
-          <VerificationNotice status={operator.verification_status} />
-        )}
+        {operator.verification_status !== "verified" && <VerificationNotice operator={operator} />}
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Card className="p-5">
@@ -369,19 +368,28 @@ async function Overview() {
   );
 }
 
-function VerificationNotice({ status }: { status: Operator["verification_status"] }) {
+function VerificationNotice({ operator }: { operator: Operator }) {
+  const missing = DOCUMENTS.filter((d) => !operator[d.column]).length;
   const text = {
-    pending:
-      "AkyatPH is checking your registration documents. You can set up trips as drafts now; publishing unlocks once you're verified.",
+    pending: missing
+      ? `Upload your registration documents (${missing} of ${DOCUMENTS.length} still missing) so AkyatPH can verify you. You can set up trips as drafts now; publishing unlocks once you're verified.`
+      : "AkyatPH is checking your registration documents. You can set up trips as drafts now; publishing unlocks once you're verified.",
     rejected:
-      "Your registration wasn't approved. Check your document numbers in Settings, then contact AkyatPH support.",
-    suspended:
-      "Your operator account is suspended, so trips can't be published. Contact AkyatPH support.",
-  }[status as "pending" | "rejected" | "suspended"];
+      "Your registration wasn't approved. Check your document numbers and uploads in Settings.",
+    suspended: "Your operator account is suspended, so trips can't be published.",
+  }[operator.verification_status as "pending" | "rejected" | "suspended"];
   return (
-    <div className="flex gap-3 rounded-card border border-amber-border bg-amber-soft p-4 text-amber-text">
-      <Hourglass className="mt-0.5 size-5 shrink-0" aria-hidden />
-      <p className="text-sm font-medium">{text}</p>
+    <div className="flex flex-wrap items-center gap-3 rounded-card border border-amber-border bg-amber-soft p-4 text-amber-text">
+      <Hourglass className="size-5 shrink-0" aria-hidden />
+      <p className="min-w-0 flex-1 text-sm font-medium">{text}</p>
+      {operator.verification_status !== "suspended" && (
+        <Link
+          href="/operator/settings#documents"
+          className="shrink-0 text-sm font-semibold underline underline-offset-2"
+        >
+          Open Settings
+        </Link>
+      )}
     </div>
   );
 }

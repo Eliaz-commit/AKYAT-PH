@@ -28,6 +28,26 @@ export type ClearanceStatus = (typeof CLEARANCE_STATUSES)[number];
 
 export const TRAIL_REGIONS = ["CAR", "CALABARZON", "Central Luzon"] as const;
 
+export const TRAIL_STATUSES = ["open", "restricted", "closed"] as const;
+export type TrailStatus = (typeof TRAIL_STATUSES)[number];
+
+export const WAYPOINT_KINDS = [
+  "jump_off",
+  "ranger_station",
+  "camp",
+  "water",
+  "summit",
+  "viewpoint",
+] as const;
+export type WaypointKind = (typeof WAYPOINT_KINDS)[number];
+
+export const OPERATOR_DOCUMENTS = [
+  "dot_accreditation",
+  "mayors_permit",
+  "business_registration",
+] as const;
+export type OperatorDocument = (typeof OPERATOR_DOCUMENTS)[number];
+
 /** Unpaid seats are released after this many minutes (enforced in hold_seats()). */
 export const HOLD_MINUTES = 15;
 /** Largest party one booking can hold (enforced in hold_seats()). */

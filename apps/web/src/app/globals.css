@@ -1,15 +1,18 @@
 @import "tailwindcss";
 @import "@akyatph/ui-tokens/theme.css";
 
-body {
-  background: var(--color-surface);
-  color: var(--color-body);
-  font-family: var(--font-sans);
-}
+/* In the base layer so utility classes (text-white on a photo, say) can override them. */
+@layer base {
+  body {
+    background: var(--color-surface);
+    color: var(--color-body);
+    font-family: var(--font-sans);
+  }
 
-h1,
-h2,
-h3 {
-  font-family: var(--font-headline);
-  color: var(--color-ink);
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-headline);
+    color: var(--color-ink);
+  }
 }

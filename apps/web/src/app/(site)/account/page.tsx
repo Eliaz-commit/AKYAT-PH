@@ -1,54 +1,81 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
+import { ChevronRight, ClipboardList, ShieldCheck, Store } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { initials } from "@/lib/format";
+import { getOperatorContext } from "@/lib/operator";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
+import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "My account" };
 
 export default function AccountPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10 md:px-12">
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-surface-sunken" />}>
-        <AccountDetails />
+    <main className="mx-auto w-full max-w-3xl px-4 py-10 md:px-8">
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-card bg-surface-sunken" />}>
+        <Account />
       </Suspense>
     </main>
   );
 }
 
-type Trip = { title: string; start_date: string };
-type BookingRow = {
-  id: string;
-  reference: string;
-  status: string;
-  seats: number;
-  total_php: number;
-  expeditions: Trip | Trip[] | null;
-};
-
-// bookings → expeditions is many-to-one, so this is one object; the placeholder DB types
-// can't know that, so accept both shapes.
-function tripOf(b: BookingRow): Trip | null {
-  return Array.isArray(b.expeditions) ? (b.expeditions[0] ?? null) : b.expeditions;
-}
-
-async function AccountDetails() {
+async function Account() {
   const user = await requireUser("/account");
   const supabase = await createClient();
-  // RLS returns only this user's bookings; no filter needed, but it documents intent.
-  const { data } = await supabase
-    .from("bookings")
-    .select("id, reference, status, seats, total_php, expeditions (title, start_date)")
-    .eq("booker_id", user.id)
-    .order("created_at", { ascending: false });
-  const bookings = (data ?? []) as unknown as BookingRow[];
+  const [{ data: profile }, operator] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("full_name, phone, emergency_contact_name, emergency_contact_phone")
+      .eq("id", user.id)
+      .maybeSingle(),
+    getOperatorContext(),
+  ]);
+
+  const links = [
+    {
+      href: "/bookings",
+      icon: ClipboardList,
+      title: "My bookings",
+      text: "Trips, permits, and medical certificates",
+    },
+    operator
+      ? {
+          href: "/operator",
+          icon: Store,
+          title: operator.operator.name,
+          text: "Open the operator dashboard",
+        }
+      : {
+          href: "/operator/join",
+          icon: Store,
+          title: "Run a tour operator?",
+          text: "List your climbs on AkyatPH",
+        },
+    ...(user.isAdmin
+      ? [
+          {
+            href: "/admin",
+            icon: ShieldCheck,
+            title: "Admin",
+            text: "Operators, trails, refunds, audit log",
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">{user.fullName || "My account"}</h1>
-          <p className="mt-1 text-muted">{user.email}</p>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex size-14 items-center justify-center rounded-full bg-primary font-headline text-lg font-bold text-white">
+          {initials(user.fullName || user.email || "?")}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-3xl font-bold tracking-tight">
+            {user.fullName || "My account"}
+          </h1>
+          <p className="truncate text-muted">{user.email}</p>
         </div>
         <form action={signOut}>
           <button
@@ -60,34 +87,41 @@ async function AccountDetails() {
         </form>
       </div>
 
-      <h2 className="mt-10 text-xl font-semibold">My bookings</h2>
-      {bookings.length === 0 ? (
-        <p className="mt-3 text-muted">No bookings yet.</p>
-      ) : (
-        <ul className="mt-4 flex flex-col gap-3">
-          {bookings.map((b) => {
-            const trip = tripOf(b);
-            return (
-              <li
-                key={b.id}
-                className="flex items-center justify-between rounded-card border border-line bg-surface-elevated p-4"
-              >
-                <div>
-                  <p className="font-semibold text-ink">{trip?.title ?? "Trip"}</p>
-                  <p className="text-sm text-muted">
-                    {b.reference} · {b.seats} {b.seats === 1 ? "seat" : "seats"} · ₱
-                    {Number(b.total_php).toLocaleString("en-PH")}
-                    {trip && ` · ${trip.start_date}`}
-                  </p>
-                </div>
-                <span className="rounded-full bg-surface-sunken px-2.5 py-1 text-[10px] font-bold tracking-[0.06em] text-body uppercase">
-                  {b.status.replace("_", " ")}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {links.map((l) => (
+          <li key={l.href}>
+            <Link
+              href={l.href}
+              className="flex items-center gap-3 rounded-card border border-line bg-surface-elevated p-4 transition-shadow hover:shadow-raised"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <l.icon className="size-5" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-ink">{l.title}</span>
+                <span className="block truncate text-sm text-muted">{l.text}</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <section className="rounded-card border border-line bg-surface-elevated p-6">
+        <h2 className="text-xl font-semibold">Your details</h2>
+        <p className="mt-1 mb-5 text-sm text-muted">
+          We fill these in for you as the booker on new bookings. The trip&apos;s operator sees them
+          on the manifest.
+        </p>
+        <ProfileForm
+          defaults={{
+            fullName: profile?.full_name ?? user.fullName,
+            phone: profile?.phone ?? "",
+            emergencyContactName: profile?.emergency_contact_name ?? "",
+            emergencyContactPhone: profile?.emergency_contact_phone ?? "",
+          }}
+        />
+      </section>
+    </div>
   );
 }

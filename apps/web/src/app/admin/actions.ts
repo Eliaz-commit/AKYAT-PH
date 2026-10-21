@@ -1,11 +1,18 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
 import type { Enums } from "@akyatph/db";
+import { trailInputSchema, waypointInputSchema, type WaypointInput } from "@akyatph/schemas";
 import { requireAdmin } from "@/lib/auth";
+import { CATALOG_TAG } from "@/lib/catalog";
 import { errorMessage } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "../operator/actions";
+
+// Admin writes. RLS and the database functions decide; requireAdmin() only fails fast.
+// Catalog edits are written to the audit log by a trigger, and refunds by their function.
 
 const DECISIONS: Enums<"operator_verification">[] = [
   "verified",
@@ -38,4 +45,144 @@ export async function decideOperator(
   if (error) return { error: errorMessage(error) };
   refresh();
   return {};
+}
+
+// ── Trails ──────────────────────────────────────────────────────────────────
+
+/** Creates or updates a trail, then shows the change on Discover right away. */
+export async function saveTrail(
+  trailId: string | null,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin("/admin/trails");
+  const text = (name: string) => String(formData.get(name) ?? "");
+  const parsed = trailInputSchema.safeParse({
+    name: text("name"),
+    slug: text("slug"),
+    mountain: text("mountain"),
+    region: text("region"),
+    province: text("province"),
+    municipality: text("municipality"),
+    masl: text("masl"),
+    difficulty: text("difficulty"),
+    trailClass: text("trailClass"),
+    typicalDays: text("typicalDays"),
+    hoursToSummit: text("hoursToSummit"),
+    summary: text("summary"),
+    sourceUrl: text("sourceUrl"),
+    status: text("status"),
+    isPublished: formData.get("isPublished") === "on",
+  });
+  if (!parsed.success) {
+    return {
+      error: "Some details need fixing.",
+      fieldErrors: z.flattenError(parsed.error).fieldErrors,
+    };
+  }
+  const v = parsed.data;
+  const row = {
+    name: v.name,
+    slug: v.slug,
+    mountain: v.mountain,
+    region: v.region,
+    province: v.province,
+    municipality: v.municipality ?? null,
+    masl: v.masl,
+    difficulty: v.difficulty,
+    trail_class: v.trailClass ?? null,
+    typical_days: v.typicalDays,
+    hours_to_summit: v.hoursToSummit ?? null,
+    summary: v.summary ?? null,
+    source_url: v.sourceUrl ?? null,
+    status: v.status,
+    is_published: v.isPublished,
+  };
+
+  const supabase = await createClient();
+  if (trailId) {
+    const { error } = await supabase.from("trails").update(row).eq("id", trailId);
+    if (error) return { error: trailError(error) };
+    updateTag(CATALOG_TAG);
+    refresh();
+    return { message: "Saved." };
+  }
+  const { data, error } = await supabase.from("trails").insert(row).select("id").single();
+  if (error) return { error: trailError(error) };
+  updateTag(CATALOG_TAG);
+  redirect(`/admin/trails/${data.id}`);
+}
+
+function trailError(error: { code?: string }) {
+  return error.code === "23505" ? "Another trail already uses that slug." : errorMessage(error);
+}
+
+/** Points the trail at a photo the browser already uploaded, and deletes the one it replaces. */
+export async function setTrailPhoto(trailId: string, path: string | null): Promise<FormState> {
+  await requireAdmin(`/admin/trails/${trailId}`);
+  const supabase = await createClient();
+  const { data: trail } = await supabase
+    .from("trails")
+    .select("photo_path")
+    .eq("id", trailId)
+    .maybeSingle();
+  if (!trail) return { error: "We couldn't find that trail." };
+
+  const { error } = await supabase.from("trails").update({ photo_path: path }).eq("id", trailId);
+  if (error) return { error: errorMessage(error, "That photo couldn't be saved. Try again.") };
+  if (trail.photo_path && trail.photo_path !== path) {
+    await supabase.storage.from("trail-photos").remove([trail.photo_path]);
+  }
+  updateTag(CATALOG_TAG);
+  refresh();
+  return {};
+}
+
+/** Replaces the trail's stops with the list as given, in order. */
+export async function saveWaypoints(
+  trailId: string,
+  waypoints: WaypointInput[],
+): Promise<FormState> {
+  await requireAdmin(`/admin/trails/${trailId}`);
+  const parsed = z.array(waypointInputSchema).max(40).safeParse(waypoints);
+  if (!parsed.success)
+    return { error: "Every stop needs a kind and a name of at least 2 characters." };
+
+  const supabase = await createClient();
+  const { error: removeError } = await supabase.from("waypoints").delete().eq("trail_id", trailId);
+  if (removeError) return { error: errorMessage(removeError) };
+  if (parsed.data.length) {
+    const { error } = await supabase.from("waypoints").insert(
+      parsed.data.map((w, i) => ({
+        trail_id: trailId,
+        kind: w.kind,
+        name: w.name,
+        elevation_m: w.elevationM,
+        km_from_start: w.kmFromStart,
+        sort_order: i,
+      })),
+    );
+    if (error) return { error: errorMessage(error) };
+  }
+  refresh();
+  return { message: "Stops saved." };
+}
+
+// ── Bookings ────────────────────────────────────────────────────────────────
+
+/** admin_cancel_booking() refunds any payment and writes the reason to the audit log. */
+export async function refundBooking(
+  bookingId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin(`/admin/bookings/${bookingId}`);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_cancel_booking", {
+    p_booking_id: bookingId,
+    p_reason: String(formData.get("reason") ?? ""),
+  });
+  if (error) return { error: errorMessage(error) };
+  refresh();
+  return { message: "Cancelled. Any payment was refunded and the seats went back on sale." };
 }

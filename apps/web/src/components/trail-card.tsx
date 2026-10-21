@@ -1,34 +1,58 @@
+import Link from "next/link";
+import { CalendarDays } from "lucide-react";
+import type { TrailSummary } from "@/lib/catalog";
+import { formatDate, peso, place } from "@/lib/format";
 import { DifficultyBadge } from "./difficulty-badge";
-
-export type TrailSummary = {
-  id: string;
-  slug: string;
-  name: string;
-  province: string;
-  municipality: string | null;
-  masl: number;
-  difficulty: number;
-  typical_days: number;
-  summary: string | null;
-};
+import { TrailPhoto } from "./trail-photo";
 
 export function TrailCard({ trail }: { trail: TrailSummary }) {
-  const place = [trail.municipality, trail.province].filter(Boolean).join(", ");
   return (
-    <article className="flex flex-col gap-3 rounded-card border border-line bg-surface-elevated p-5 transition-shadow hover:shadow-raised">
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="text-lg leading-6 font-semibold">{trail.name}</h2>
-        <DifficultyBadge level={trail.difficulty} />
-      </div>
-      <p className="text-sm text-muted">{place}</p>
-      {trail.summary && <p className="line-clamp-3 text-[15px] leading-[22px]">{trail.summary}</p>}
-      <div className="mt-auto flex items-center gap-2 pt-2">
-        <span className="rounded-full border border-amber-border bg-amber-soft px-2.5 py-1 text-xs font-bold text-amber-text">
-          ▲ {trail.masl.toLocaleString("en-PH")} MASL
-        </span>
-        <span className="text-xs font-semibold text-muted">
-          {trail.typical_days === 1 ? "Day hike" : `${trail.typical_days} days`}
-        </span>
+    <article className="group relative flex flex-col overflow-hidden rounded-card border border-line bg-surface-elevated transition-shadow hover:shadow-raised">
+      <TrailPhoto
+        trail={trail}
+        alt={trail.name}
+        sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
+        scrim
+        className="h-48"
+      >
+        <div className="absolute inset-x-3 top-3 flex justify-between gap-2">
+          <span className="rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-terracotta">
+            ▲ {trail.masl.toLocaleString("en-PH")} MASL
+          </span>
+          <DifficultyBadge level={trail.difficulty} />
+        </div>
+        <p className="absolute inset-x-3 bottom-3 text-sm font-semibold text-white/90">
+          {place(trail)}
+        </p>
+      </TrailPhoto>
+      <div className="flex flex-1 flex-col gap-2 p-5">
+        <h3 className="text-lg leading-6 font-semibold">
+          <Link href={`/trails/${trail.slug}`} className="after:absolute after:inset-0">
+            {trail.name}
+          </Link>
+        </h3>
+        {trail.summary && (
+          <p className="line-clamp-2 text-[15px] leading-[22px]">{trail.summary}</p>
+        )}
+        {trail.status !== "open" && (
+          <p className="text-xs font-bold text-amber-text uppercase">
+            Trail {trail.status === "closed" ? "closed" : "restricted"}
+          </p>
+        )}
+        <div className="mt-auto flex items-end justify-between gap-3 border-t border-line pt-3">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+            <CalendarDays className="size-3.5" aria-hidden />
+            {trail.nextTrip ? `Next: ${formatDate(trail.nextTrip)}` : "No open trips yet"}
+          </span>
+          {trail.fromPrice !== null && (
+            <span className="text-right">
+              <span className="block text-[11px] text-muted">from</span>
+              <span className="font-headline text-lg font-bold text-ink">
+                {peso(trail.fromPrice)}
+              </span>
+            </span>
+          )}
+        </div>
       </div>
     </article>
   );

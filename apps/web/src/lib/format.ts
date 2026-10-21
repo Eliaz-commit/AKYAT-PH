@@ -108,3 +108,26 @@ export function initials(name: string): string {
   const letters = words.length > 1 ? [words[0], words[words.length - 1]] : words;
   return letters.map((w) => w[0]!.toUpperCase()).join("") || "?";
 }
+
+/** Month, day, and weekday of a YYYY-MM-DD date, for calendar tiles. */
+export function dateParts(date: string) {
+  const { month, day, weekday } = parts(date);
+  return { month, day, weekday };
+}
+
+/** "Sat, Oct 24 · 2D1N" */
+export function tripLabel(start: string, end: string): string {
+  const d = parts(start);
+  return `${d.weekday}, ${d.month} ${d.day} · ${tripLength(start, end)}`;
+}
+
+/** "14:05" from a number of seconds. */
+export function countdown(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** "Kabayan, Benguet" */
+export function place(trail: { municipality: string | null; province: string }): string {
+  return [trail.municipality, trail.province].filter(Boolean).join(", ");
+}

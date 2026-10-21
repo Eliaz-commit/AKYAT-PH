@@ -1,19 +1,27 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { Mountain } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
+import { initials } from "@/lib/format";
 
 export function SiteHeader() {
   return (
     <header className="border-b border-line bg-surface-elevated">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:px-12">
-        <Link href="/" className="font-headline text-lg font-extrabold tracking-tight text-primary">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 md:px-8">
+        <Link
+          href="/"
+          className="flex items-center gap-2 font-headline text-lg font-extrabold tracking-tight text-primary"
+        >
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-white">
+            <Mountain className="size-4" aria-hidden />
+          </span>
           AkyatPH
         </Link>
-        <nav className="flex items-center gap-6 text-sm font-semibold">
-          <Link href="/" className="text-body hover:text-primary">
+        <nav className="flex items-center gap-4 text-sm font-semibold md:gap-6">
+          <Link href="/" className="hidden text-body hover:text-primary sm:inline">
             Discover
           </Link>
-          <Link href="/operator" className="hidden text-body hover:text-primary sm:inline">
+          <Link href="/operator" className="hidden text-body hover:text-primary md:inline">
             For operators
           </Link>
           <Suspense fallback={<span className="h-9 w-20" aria-hidden />}>
@@ -39,13 +47,21 @@ async function UserMenu() {
   }
   return (
     <>
+      <Link href="/bookings" className="text-body hover:text-primary">
+        My bookings
+      </Link>
       {user.isAdmin && (
-        <Link href="/admin/operators" className="text-body hover:text-primary">
+        <Link href="/admin" className="hidden text-body hover:text-primary sm:inline">
           Admin
         </Link>
       )}
-      <Link href="/account" className="text-body hover:text-primary">
-        {user.fullName || "My account"}
+      <Link
+        href="/account"
+        aria-label="My account"
+        title={user.fullName || "My account"}
+        className="flex size-9 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary hover:bg-primary hover:text-white"
+      >
+        {initials(user.fullName || user.email || "?")}
       </Link>
     </>
   );

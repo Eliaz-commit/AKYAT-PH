@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { TablesUpdate } from "@akyatph/db";
 import {
   CLEARANCE_STATUSES,
   PERMIT_STAGES,
@@ -14,6 +15,7 @@ import {
 import { requireUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { getOperatorContext, requireOperator } from "@/lib/operator";
+import { documentFor } from "@/lib/operator-documents";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = {
@@ -316,4 +318,31 @@ export async function removeGuide(guideId: string): Promise<FormState> {
   if (error) return { error: errorMessage(error) };
   refresh();
   return {};
+}
+
+// ── Registration documents ──────────────────────────────────────────────────
+
+/**
+ * Attaches a document the browser already uploaded to <operator_id>/ in the private
+ * operator-documents bucket, and deletes the file it replaces. A check constraint keeps
+ * each path inside the operator's own folder.
+ */
+export async function attachOperatorDocument(kind: string, path: string): Promise<FormState> {
+  const { operator, role } = await requireOperator("/operator/settings");
+  if (role !== "owner") return { error: "Only the owner can upload documents." };
+  const doc = documentFor(kind);
+  if (!doc) return { error: errorMessage({ hint: "invalid_status" }) };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("operators")
+    .update({ [doc.column]: path } as TablesUpdate<"operators">)
+    .eq("id", operator.id);
+  if (error) return { error: errorMessage(error, "That document couldn't be saved. Try again.") };
+  const previous = operator[doc.column];
+  if (previous && previous !== path) {
+    await supabase.storage.from("operator-documents").remove([previous]);
+  }
+  refresh();
+  return { message: `${doc.label} uploaded.` };
 }

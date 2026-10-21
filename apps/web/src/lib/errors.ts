@@ -2,6 +2,19 @@
 // permit migration). Pages show these messages instead of raw Postgres text.
 
 const MESSAGES: Record<string, string> = {
+  // Hikers (same wording as the mobile app)
+  consent_required: "Tick the consent box to book.",
+  invalid_participants: "Some hiker details are missing.",
+  invalid_party_size: "A booking holds 1 to 10 hikers.",
+  not_bookable: "This trip is no longer open for booking.",
+  seats_unavailable: "Not enough seats are left on this trip.",
+  not_payable: "This booking can no longer be paid.",
+  refund_required: "Your hold ran out and the seats were taken. Any payment will be refunded.",
+  mock_disabled: "Payment isn't available right now. Try again later.",
+  participant_not_found: "We couldn't find that hiker on your booking.",
+  invalid_file_path: "The file didn't upload. Try again.",
+  already_verified: "This certificate is already verified.",
+  // Operators and admins
   booking_not_found: "We couldn't find that booking.",
   not_cancellable: "This booking can no longer be cancelled.",
   not_confirmed: "Only paid bookings can check in.",

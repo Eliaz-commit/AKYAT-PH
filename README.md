@@ -76,6 +76,23 @@ Owners add staff from `/operator/team`: they enter the person's email and send t
 
 Trips close themselves: pg_cron runs `complete_finished_expeditions()` daily at 00:05 Manila, which marks every published trip that ended before today, and its paid bookings, completed.
 
+Operators upload their DOT accreditation, mayor's permit, and DTI or SEC registration in Settings. The files go to the private `operator-documents` bucket; only the operator's owners and admins can open them, from Settings and `/admin/operators`.
+
+Admins also edit trails (details, cover photo, and stops) at `/admin/trails`, cancel and refund bookings at `/admin/bookings`, and read the audit log at `/admin/audit`. Trail edits and refunds are logged.
+
+### Google sign-in
+
+The web app's "Continue with Google" button stays hidden until you set it up:
+
+1. In Google Cloud, create an OAuth client (**APIs & Services → Credentials → OAuth client ID**, type _Web application_). Add `https://<project-ref>.supabase.co/auth/v1/callback` as an authorized redirect URI.
+2. In Supabase, open **Authentication → Sign In / Providers → Google**, turn it on, and paste the client ID and secret.
+3. In **Authentication → URL Configuration**, add `http://localhost:3000/auth/callback` (and your deployed site's `/auth/callback`) to the redirect URLs.
+4. Set `NEXT_PUBLIC_AUTH_GOOGLE=true` in `apps/web/.env.local` and restart the dev server.
+
+For the local stack, put the client ID and secret in `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` and set `enabled = true` under `[auth.external.google]` in `supabase/config.toml`.
+
+The privacy notice at `/privacy` lists `NEXT_PUBLIC_PRIVACY_EMAIL` as the contact for privacy requests. Set it once AkyatPH has a Data Protection Officer.
+
 ### Medical file purge
 
 The `purge-medical-files` Edge Function deletes medical certificates `app_config.medical_retention_days` after the trip ends. pg_cron calls it daily at 03:00 Manila. Deploy it with `pnpm exec supabase functions deploy purge-medical-files --use-api`, then store its URL and the project's `default` secret key (**Project Settings → API Keys**) in Vault once, from the SQL editor:

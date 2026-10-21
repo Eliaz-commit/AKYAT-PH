@@ -57,3 +57,19 @@ export async function signOut() {
   await supabase.auth.signOut();
   redirect("/");
 }
+
+/**
+ * Starts Google sign-in. Supabase sends the person to Google and back to /auth/callback,
+ * which finishes the sign-in and goes on to `next`. Needs the Google provider switched on
+ * in Supabase (README, Google sign-in).
+ */
+export async function signInWithGoogle(formData: FormData) {
+  const next = safeNextPath(formData.get("next"));
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(next)}` },
+  });
+  if (error || !data.url) redirect(`/login?error=google&next=${encodeURIComponent(next)}`);
+  redirect(data.url);
+}
