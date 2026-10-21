@@ -7,6 +7,7 @@ import { initials } from "@/lib/format";
 import { getOperatorContext } from "@/lib/operator";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
+import { EmailToggle } from "../notifications/notification-controls";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "My account" };
@@ -27,7 +28,9 @@ async function Account() {
   const [{ data: profile }, operator] = await Promise.all([
     supabase
       .from("profiles")
-      .select("full_name, phone, emergency_contact_name, emergency_contact_phone")
+      .select(
+        "full_name, phone, emergency_contact_name, emergency_contact_phone, email_notifications",
+      )
       .eq("id", user.id)
       .maybeSingle(),
     getOperatorContext(),
@@ -121,6 +124,11 @@ async function Account() {
             emergencyContactPhone: profile?.emergency_contact_phone ?? "",
           }}
         />
+      </section>
+
+      <section className="rounded-card border border-line bg-surface-elevated p-6">
+        <h2 className="mb-4 text-xl font-semibold">Notifications</h2>
+        <EmailToggle on={profile?.email_notifications ?? true} />
       </section>
     </div>
   );

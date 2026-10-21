@@ -3,6 +3,7 @@ import { CalendarDays } from "lucide-react";
 import type { TrailSummary } from "@/lib/catalog";
 import { formatDate, peso, place } from "@/lib/format";
 import { DifficultyBadge } from "./difficulty-badge";
+import { RatingSummary } from "./stars";
 import { TrailPhoto } from "./trail-photo";
 
 export function TrailCard({ trail }: { trail: TrailSummary }) {
@@ -34,6 +35,7 @@ export function TrailCard({ trail }: { trail: TrailSummary }) {
         {trail.summary && (
           <p className="line-clamp-2 text-[15px] leading-[22px]">{trail.summary}</p>
         )}
+        <RatingSummary rating={trail.rating} count={trail.reviewCount} />
         {trail.status !== "open" && (
           <p className="text-xs font-bold text-amber-text uppercase">
             Trail {trail.status === "closed" ? "closed" : "restricted"}

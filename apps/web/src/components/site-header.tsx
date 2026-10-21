@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { Mountain } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { initials } from "@/lib/format";
+import { getUnreadCount } from "@/lib/notifications";
+import { NotificationBell } from "./notification-bell";
 
 export function SiteHeader() {
   return (
@@ -45,11 +47,13 @@ async function UserMenu() {
       </Link>
     );
   }
+  const unread = await getUnreadCount(user.id);
   return (
     <>
       <Link href="/bookings" className="text-body hover:text-primary">
         My bookings
       </Link>
+      <NotificationBell key={unread} userId={user.id} count={unread} />
       {user.isAdmin && (
         <Link href="/admin" className="hidden text-body hover:text-primary sm:inline">
           Admin

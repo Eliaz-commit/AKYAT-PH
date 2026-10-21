@@ -5,11 +5,12 @@ import { HeartPulse, MapPin, TriangleAlert } from "lucide-react";
 import { manilaToday } from "@akyatph/schemas";
 import { DifficultyBadge } from "@/components/difficulty-badge";
 import { ElevationProfile, parseProfile, profileStats } from "@/components/elevation-profile";
+import { RatingSummary, Stars, averageRating } from "@/components/stars";
 import { TrailPhoto } from "@/components/trail-photo";
-import { place } from "@/lib/format";
+import { formatDate, place } from "@/lib/format";
 import { WAYPOINT_LABEL } from "@/lib/itinerary";
 import { createPublicClient } from "@/lib/supabase/server";
-import { TripPicker } from "./trip-picker";
+import { TripPicker, type OperatorRating } from "./trip-picker";
 
 export async function generateMetadata({ params }: PageProps<"/trails/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -49,20 +50,50 @@ async function load(slug: string) {
   const { data: trips } = await supabase
     .from("expeditions")
     .select(
-      "id, title, start_date, end_date, capacity, seats_taken, price_php, inclusions, itinerary, meeting_point, meeting_at, operators (name)",
+      "id, title, start_date, end_date, capacity, seats_taken, price_php, inclusions, itinerary, meeting_point, meeting_at, operator_id, operators (name)",
     )
     .eq("trail_id", trail.id)
     .eq("status", "published")
     .gt("start_date", manilaToday())
     .order("start_date");
-  return { trail, trips: trips ?? [] };
+  const operatorIds = [...new Set((trips ?? []).map((t) => t.operator_id))];
+  // RLS leaves out hidden reviews for the public.
+  const [{ data: reviews }, { data: operatorReviews }] = await Promise.all([
+    supabase
+      .from("reviews")
+      .select(
+        "id, rating, body, author_name, operator_reply, created_at, expeditions (title, start_date), operators (name)",
+      )
+      .eq("trail_id", trail.id)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    operatorIds.length
+      ? supabase.from("reviews").select("operator_id, rating").in("operator_id", operatorIds)
+      : Promise.resolve({ data: [] as { operator_id: string; rating: number }[] }),
+  ]);
+  const ratings: Record<string, OperatorRating> = {};
+  for (const id of operatorIds) {
+    const mine = (operatorReviews ?? []).filter((r) => r.operator_id === id).map((r) => r.rating);
+    ratings[id] = { rating: averageRating(mine), count: mine.length };
+  }
+  // The list shows the newest 20; the average counts every review.
+  const { data: trailRatings } = await supabase
+    .from("reviews")
+    .select("rating")
+    .eq("trail_id", trail.id);
+  const allRatings = (trailRatings ?? []).map((r) => r.rating);
+  const trailRating: OperatorRating = {
+    rating: averageRating(allRatings),
+    count: allRatings.length,
+  };
+  return { trail, trips: trips ?? [], reviews: reviews ?? [], ratings, trailRating };
 }
 
 async function Trail({ params }: Pick<PageProps<"/trails/[slug]">, "params">) {
   const { slug } = await params;
   const data = await load(slug);
   if (!data) notFound();
-  const { trail, trips } = data;
+  const { trail, trips, reviews, ratings, trailRating } = data;
 
   const profile = parseProfile(trail.elevation_profile);
   const climb = profile.length ? profileStats(profile) : null;
@@ -119,6 +150,8 @@ async function Trail({ params }: Pick<PageProps<"/trails/[slug]">, "params">) {
 
       <div className="mx-auto w-full max-w-6xl px-4 pt-8 md:px-8">
         <TripPicker
+          ratings={ratings}
+          after={<Reviews reviews={reviews} summary={trailRating} />}
           trips={trips.map((t) => ({
             id: t.id,
             title: t.title,
@@ -132,6 +165,7 @@ async function Trail({ params }: Pick<PageProps<"/trails/[slug]">, "params">) {
             meeting_point: t.meeting_point,
             meeting_at: t.meeting_at,
             operator: t.operators?.name ?? "",
+            operatorId: t.operator_id,
           }))}
         >
           <div className="flex flex-wrap gap-2">
@@ -257,6 +291,61 @@ function Notice({
         <p className="mt-0.5 text-sm">{children}</p>
       </div>
     </div>
+  );
+}
+
+type ReviewRow = {
+  id: string;
+  rating: number;
+  body: string | null;
+  author_name: string;
+  operator_reply: string | null;
+  created_at: string;
+  expeditions: { title: string; start_date: string } | null;
+  operators: { name: string } | null;
+};
+
+/** Reviews from hikers who went, newest first. */
+function Reviews({ reviews, summary }: { reviews: ReviewRow[]; summary: OperatorRating }) {
+  return (
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 className="text-2xl font-bold tracking-tight">Reviews</h2>
+        <RatingSummary rating={summary.rating} count={summary.count} />
+      </div>
+      {reviews.length === 0 ? (
+        <p className="mt-3 text-muted">
+          No reviews yet. Hikers can review a trip on this trail once they&apos;ve climbed it.
+        </p>
+      ) : (
+        <ul className="mt-4 flex flex-col gap-3">
+          {reviews.map((r) => (
+            <li key={r.id} className="rounded-card border border-line bg-surface-elevated p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Stars rating={r.rating} />
+                <span className="text-xs text-muted">{formatDate(r.created_at.slice(0, 10))}</span>
+              </div>
+              {r.body && <p className="mt-2 text-body">{r.body}</p>}
+              <p className="mt-2 text-sm text-muted">
+                <span className="font-semibold text-ink">{r.author_name}</span>
+                {r.expeditions
+                  ? ` · ${r.expeditions.title}, ${formatDate(r.expeditions.start_date)}`
+                  : ""}
+                {r.operators ? ` · with ${r.operators.name}` : ""}
+              </p>
+              {r.operator_reply && (
+                <div className="mt-3 rounded-xl bg-surface p-3 text-sm">
+                  <p className="font-semibold text-ink">
+                    Reply from {r.operators?.name ?? "the operator"}
+                  </p>
+                  <p className="mt-0.5 text-body">{r.operator_reply}</p>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

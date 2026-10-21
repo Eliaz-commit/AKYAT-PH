@@ -392,6 +392,53 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          email_status: string
+          emailed_at: string | null
+          id: string
+          kind: string
+          link: string | null
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          email_status?: string
+          emailed_at?: string | null
+          id?: string
+          kind: string
+          link?: string | null
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          email_status?: string
+          emailed_at?: string | null
+          id?: string
+          kind?: string
+          link?: string | null
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       operator_invites: {
         Row: {
           accepted_at: string | null
@@ -846,6 +893,7 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          email_notifications: boolean
           emergency_contact_name: string | null
           emergency_contact_phone: string | null
           full_name: string
@@ -856,6 +904,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          email_notifications?: boolean
           emergency_contact_name?: string | null
           emergency_contact_phone?: string | null
           full_name?: string
@@ -866,6 +915,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          email_notifications?: boolean
           emergency_contact_name?: string | null
           emergency_contact_phone?: string | null
           full_name?: string
@@ -875,6 +925,106 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      reviews: {
+        Row: {
+          author_id: string
+          author_name: string
+          body: string | null
+          booking_id: string
+          created_at: string
+          expedition_id: string
+          hidden_at: string | null
+          hidden_reason: string | null
+          id: string
+          operator_id: string
+          operator_reply: string | null
+          rating: number
+          replied_at: string | null
+          replied_by: string | null
+          trail_id: string
+          updated_at: string
+        }
+        Insert: {
+          author_id: string
+          author_name: string
+          body?: string | null
+          booking_id: string
+          created_at?: string
+          expedition_id: string
+          hidden_at?: string | null
+          hidden_reason?: string | null
+          id?: string
+          operator_id: string
+          operator_reply?: string | null
+          rating: number
+          replied_at?: string | null
+          replied_by?: string | null
+          trail_id: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          author_name?: string
+          body?: string | null
+          booking_id?: string
+          created_at?: string
+          expedition_id?: string
+          hidden_at?: string | null
+          hidden_reason?: string | null
+          id?: string
+          operator_id?: string
+          operator_reply?: string | null
+          rating?: number
+          replied_at?: string | null
+          replied_by?: string | null
+          trail_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reviews_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: false
+            referencedRelation: "expeditions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_operator_id_fkey"
+            columns: ["operator_id"]
+            isOneToOne: false
+            referencedRelation: "operators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_replied_by_fkey"
+            columns: ["replied_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_trail_id_fkey"
+            columns: ["trail_id"]
+            isOneToOne: false
+            referencedRelation: "trails"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       trails: {
         Row: {
@@ -1174,6 +1324,17 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      claim_notification_emails: {
+        Args: { p_limit?: number }
+        Returns: {
+          body: string
+          email: string
+          full_name: string
+          id: string
+          link: string
+          title: string
+        }[]
+      }
       claim_plant_identification: { Args: never; Returns: boolean }
       clear_purged_medical_paths: { Args: never; Returns: number }
       complete_finished_expeditions: { Args: never; Returns: number }
@@ -1235,6 +1396,10 @@ export type Database = {
         }
       }
       expire_holds: { Args: never; Returns: number }
+      finish_notification_emails: {
+        Args: { p_failed?: string[]; p_sent: string[]; p_skipped?: string[] }
+        Returns: undefined
+      }
       has_booking_on: { Args: { p_expedition_id: string }; Returns: boolean }
       hold_seats: {
         Args: {
@@ -1274,6 +1439,7 @@ export type Database = {
         Returns: string[]
       }
       manila_today: { Args: never; Returns: string }
+      mark_notifications_read: { Args: { p_ids?: string[] }; Returns: number }
       medical_files_on_hold: {
         Args: { p_participant_id: string }
         Returns: boolean
@@ -1304,7 +1470,56 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      moderate_review: {
+        Args: { p_hide: boolean; p_reason?: string; p_review_id: string }
+        Returns: {
+          author_id: string
+          author_name: string
+          body: string | null
+          booking_id: string
+          created_at: string
+          expedition_id: string
+          hidden_at: string | null
+          hidden_reason: string | null
+          id: string
+          operator_id: string
+          operator_reply: string | null
+          rating: number
+          replied_at: string | null
+          replied_by: string | null
+          trail_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "reviews"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       new_booking_reference: { Args: never; Returns: string }
+      notify: {
+        Args: {
+          p_body: string
+          p_kind: string
+          p_link: string
+          p_skip_actor?: boolean
+          p_title: string
+          p_user: string
+        }
+        Returns: undefined
+      }
+      notify_operator: {
+        Args: {
+          p_body: string
+          p_kind: string
+          p_link: string
+          p_operator: string
+          p_owners_only?: boolean
+          p_title: string
+        }
+        Returns: undefined
+      }
       operator_is_verified: {
         Args: { p_operator_id: string }
         Returns: boolean
@@ -1339,7 +1554,36 @@ export type Database = {
         Args: { p_operator_id: string; p_user_id: string }
         Returns: undefined
       }
+      reply_to_review: {
+        Args: { p_reply: string; p_review_id: string }
+        Returns: {
+          author_id: string
+          author_name: string
+          body: string | null
+          booking_id: string
+          created_at: string
+          expedition_id: string
+          hidden_at: string | null
+          hidden_reason: string | null
+          id: string
+          operator_id: string
+          operator_reply: string | null
+          rating: number
+          replied_at: string | null
+          replied_by: string | null
+          trail_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "reviews"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       request_medical_purge: { Args: never; Returns: number }
+      request_notification_emails: { Args: never; Returns: number }
+      review_author_name: { Args: { p_full_name: string }; Returns: string }
       review_clearance: {
         Args: {
           p_clearance_id: string
@@ -1394,6 +1638,33 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "clearances"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      submit_review: {
+        Args: { p_body?: string; p_booking_id: string; p_rating: number }
+        Returns: {
+          author_id: string
+          author_name: string
+          body: string | null
+          booking_id: string
+          created_at: string
+          expedition_id: string
+          hidden_at: string | null
+          hidden_reason: string | null
+          id: string
+          operator_id: string
+          operator_reply: string | null
+          rating: number
+          replied_at: string | null
+          replied_by: string | null
+          trail_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "reviews"
           isOneToOne: true
           isSetofReturn: false
         }

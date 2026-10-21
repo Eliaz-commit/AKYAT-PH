@@ -21,6 +21,8 @@ const ACTIONS: Record<string, string> = {
   "waypoint.updated": "Stop edited",
   "waypoint.deleted": "Stop removed",
   "medical_files.purged": "Medical files deleted after retention",
+  "review.hidden": "Review hidden",
+  "review.shown": "Review shown again",
 };
 
 export default function AuditPage({ searchParams }: PageProps<"/admin/audit">) {
@@ -108,17 +110,21 @@ async function Entries({ searchParams }: Pick<PageProps<"/admin/audit">, "search
 
 function Subject({ table, id }: { table: string; id: string | null }) {
   if (!id) return <span className="text-muted">{table}</span>;
-  const href =
-    table === "bookings"
-      ? `/admin/bookings/${id}`
-      : table === "trails"
-        ? `/admin/trails/${id}`
-        : table === "operators"
-          ? "/admin/operators"
-          : null;
+  const links: Record<string, string> = {
+    bookings: `/admin/bookings/${id}`,
+    trails: `/admin/trails/${id}`,
+    operators: "/admin/operators",
+    reviews: "/admin/reviews",
+  };
+  const href = links[table] ?? null;
   const label =
-    { bookings: "booking", trails: "trail", operators: "operator", waypoints: "stop" }[table] ??
-    table;
+    {
+      bookings: "booking",
+      trails: "trail",
+      operators: "operator",
+      waypoints: "stop",
+      reviews: "review",
+    }[table] ?? table;
   return href ? (
     <Link href={href} className="text-primary hover:underline">
       {label}

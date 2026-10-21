@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { BadgeCheck, CalendarCheck, Check, MapPin, ShieldCheck } from "lucide-react";
 import { SeatsBadge } from "@/components/seats-badge";
+import { RatingSummary } from "@/components/stars";
 import {
   dateParts,
   dateRange,
@@ -28,13 +29,28 @@ export type PickerTrip = {
   meeting_point: string | null;
   meeting_at: string | null;
   operator: string;
+  operatorId: string;
 };
+
+export type OperatorRating = { rating: number | null; count: number };
 
 /**
  * The departures, the chosen trip's operator, plan, and inclusions, and the booking card.
  * The trail's own details come in as children so they render on the server.
  */
-export function TripPicker({ trips, children }: { trips: PickerTrip[]; children: ReactNode }) {
+export function TripPicker({
+  trips,
+  ratings,
+  after,
+  children,
+}: {
+  trips: PickerTrip[];
+  /** Each operator's rating across all its trips, by operator id. */
+  ratings: Record<string, OperatorRating>;
+  /** Rendered at the end of the main column (the trail's reviews). */
+  after?: ReactNode;
+  children: ReactNode;
+}) {
   const [picked, setPicked] = useState<string | null>(null);
   const trip =
     trips.find((t) => t.id === picked) ?? trips.find((t) => t.capacity > t.seats_taken) ?? null;
@@ -154,6 +170,13 @@ export function TripPicker({ trips, children }: { trips: PickerTrip[]; children:
               <div>
                 <p className="font-headline text-lg font-semibold text-ink">{trip.operator}</p>
                 <p className="text-sm text-muted">Tour operator for this trip</p>
+                {ratings[trip.operatorId] && (
+                  <RatingSummary
+                    rating={ratings[trip.operatorId].rating}
+                    count={ratings[trip.operatorId].count}
+                    className="mt-1"
+                  />
+                )}
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">
                 <BadgeCheck className="size-3.5" aria-hidden />
@@ -219,6 +242,8 @@ export function TripPicker({ trips, children }: { trips: PickerTrip[]; children:
             </ul>
           </section>
         )}
+
+        {after}
       </div>
 
       <aside className="hidden lg:block">

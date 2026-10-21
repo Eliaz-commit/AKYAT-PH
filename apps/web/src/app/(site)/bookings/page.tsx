@@ -33,7 +33,7 @@ async function BookingList() {
   const { data } = await supabase
     .from("bookings")
     .select(
-      "id, reference, status, seats, total_php, created_at, expeditions (title, start_date, end_date, trails (name, slug, photo_path))",
+      "id, reference, status, seats, total_php, created_at, expeditions (title, start_date, end_date, trails (name, slug, photo_path)), reviews (id)",
     )
     .eq("booker_id", user.id)
     .order("created_at", { ascending: false });
@@ -99,6 +99,11 @@ async function BookingList() {
                             {b.reference} · {plural(b.seats, "hiker")} · {peso(Number(b.total_php))}
                           </p>
                         </div>
+                        {b.status === "completed" && !b.reviews && (
+                          <span className="shrink-0 rounded-full bg-amber-soft px-2.5 py-1 text-[11px] font-bold text-amber-text uppercase">
+                            Leave a review
+                          </span>
+                        )}
                         <BookingPill status={b.status} />
                         <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
                       </Link>

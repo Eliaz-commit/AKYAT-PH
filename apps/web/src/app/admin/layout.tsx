@@ -18,6 +18,12 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           </Suspense>
           <div className="mt-auto hidden flex-col gap-1 border-t border-line p-4 text-sm font-semibold lg:flex">
             <Link
+              href="/notifications"
+              className="rounded-xl px-3 py-2 text-body hover:bg-surface-sunken"
+            >
+              Notifications
+            </Link>
+            <Link
               href="/operator"
               className="rounded-xl px-3 py-2 text-body hover:bg-surface-sunken"
             >
@@ -50,6 +56,7 @@ async function AdminNav() {
         { href: "/admin/operators", label: "Operators", icon: "operators", badge: count ?? 0 },
         { href: "/admin/trails", label: "Trails", icon: "trails" },
         { href: "/admin/bookings", label: "Bookings", icon: "bookings" },
+        { href: "/admin/reviews", label: "Reviews", icon: "reviews" },
         { href: "/admin/audit", label: "Audit log", icon: "audit" },
       ]}
     />

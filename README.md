@@ -93,6 +93,31 @@ For the local stack, put the client ID and secret in `SUPABASE_AUTH_EXTERNAL_GOO
 
 The privacy notice at `/privacy` lists `NEXT_PUBLIC_PRIVACY_EMAIL` as the contact for privacy requests. Set it once AkyatPH has a Data Protection Officer.
 
+### Notifications
+
+Database triggers write a notification when something happens that someone should hear about: hikers hear about payments, expired holds, cancellations and refunds, permit stages, certificate reviews, the end of their trip (with a prompt to review), and operator replies; operator teams hear about paid and cancelled bookings, certificates to review, new reviews, and new teammates; owners hear about verification decisions; admins hear about new operators. Nobody is notified about their own action, except the booking confirmation. They show at `/notifications` (and `/operator/notifications`), live through Realtime.
+
+Each one is also emailed, unless the person turned email off on their account page. The `send-notification-emails` Edge Function sends through [Resend](https://resend.com); pg_cron asks it to send whenever an email is waiting, and drops any that waited over an hour. Until `RESEND_API_KEY` is set, waiting emails are skipped and notifications only show in the app. To turn email on:
+
+```bash
+pnpm exec supabase functions deploy send-notification-emails --use-api
+pnpm exec supabase secrets set RESEND_API_KEY=<key from resend.com>
+# Once you've verified a domain in Resend (until then Resend only delivers to your own address):
+pnpm exec supabase secrets set NOTIFICATION_EMAIL_FROM="AkyatPH <notify@your-domain>" PUBLIC_SITE_URL=https://your-site
+```
+
+Then store the function's URL in Vault once (the `service_role_key` secret is the one the medical file purge already uses):
+
+```sql
+select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/send-notification-emails', 'notification_emails_url');
+```
+
+On the hosted dev project the function is deployed and its URL is in Vault; only the Resend key is missing.
+
+### Reviews
+
+After a trip is completed, its booker can rate it from 1 to 5 stars from their booking page, with an optional note, and edit it later. Reviews show on the trail page with the reviewer's first name and last initial, and count toward the trail's and operator's ratings. Operators reply from `/operator/reviews`; admins hide abusive reviews (with a reason, logged) from `/admin/reviews`.
+
 ### Medical file purge
 
 The `purge-medical-files` Edge Function deletes medical certificates `app_config.medical_retention_days` after the trip ends. pg_cron calls it daily at 03:00 Manila. Deploy it with `pnpm exec supabase functions deploy purge-medical-files --use-api`, then store its URL and the project's `default` secret key (**Project Settings → API Keys**) in Vault once, from the SQL editor:

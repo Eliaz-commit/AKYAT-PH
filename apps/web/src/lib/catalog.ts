@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { manilaToday } from "@akyatph/schemas";
+import { averageRating } from "@/components/stars";
 import { createPublicClient } from "@/lib/supabase/server";
 
 // The public catalog for Discover: published trails and the trips still open for booking.
@@ -22,6 +23,9 @@ export type TrailSummary = {
   nextTrip: string | null;
   /** Lowest price per hiker among bookable trips. */
   fromPrice: number | null;
+  /** Average of the trail's visible reviews, and how many there are. */
+  rating: number | null;
+  reviewCount: number;
 };
 
 export type TripSummary = {
@@ -53,7 +57,8 @@ export async function getCatalog(): Promise<{ trails: TrailSummary[]; trips: Tri
     .select(
       `id, slug, name, province, municipality, masl, difficulty, typical_days, summary, status, photo_path,
        expeditions (id, title, start_date, end_date, capacity, seats_taken, price_php, status,
-                    meeting_point, meeting_at, inclusions, operators (name))`,
+                    meeting_point, meeting_at, inclusions, operators (name)),
+       reviews (rating)`,
     )
     .eq("is_published", true)
     .order("masl", { ascending: false });
@@ -62,12 +67,15 @@ export async function getCatalog(): Promise<{ trails: TrailSummary[]; trips: Tri
   const today = manilaToday();
   const trails: TrailSummary[] = [];
   const trips: TripSummary[] = [];
-  for (const { expeditions, ...trail } of data) {
+  for (const { expeditions, reviews, ...trail } of data) {
     const open = expeditions.filter((e) => e.status === "published" && e.start_date > today);
     trails.push({
       ...trail,
       nextTrip: open.map((e) => e.start_date).sort()[0] ?? null,
       fromPrice: open.length ? Math.min(...open.map((e) => Number(e.price_php))) : null,
+      // RLS leaves out hidden reviews.
+      rating: averageRating(reviews.map((r) => r.rating)),
+      reviewCount: reviews.length,
     });
     for (const e of open) {
       trips.push({

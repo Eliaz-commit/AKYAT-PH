@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BadgeCheck,
+  Bell,
   ClipboardCheck,
   Contact,
   Footprints,
@@ -11,6 +12,7 @@ import {
   Mountain,
   ScrollText,
   Settings,
+  Star,
   Ticket,
   Users,
   type LucideIcon,
@@ -23,11 +25,13 @@ const ICONS = {
   permits: ClipboardCheck,
   guides: Users,
   team: Contact,
+  notifications: Bell,
   settings: Settings,
   operators: BadgeCheck,
   trails: Mountain,
   bookings: Ticket,
   audit: ScrollText,
+  reviews: Star,
 } satisfies Record<string, LucideIcon>;
 
 export type NavItem = {

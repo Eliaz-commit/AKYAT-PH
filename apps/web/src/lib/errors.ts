@@ -14,6 +14,9 @@ const MESSAGES: Record<string, string> = {
   participant_not_found: "We couldn't find that hiker on your booking.",
   invalid_file_path: "The file didn't upload. Try again.",
   already_verified: "This certificate is already verified.",
+  not_reviewable: "You can review a trip once it's over.",
+  invalid_rating: "Pick a rating from 1 to 5 stars.",
+  review_not_found: "We couldn't find that review.",
   // Operators and admins
   booking_not_found: "We couldn't find that booking.",
   not_cancellable: "This booking can no longer be cancelled.",

@@ -410,6 +410,11 @@ verify_jwt = false
 [functions.identify-plant]
 verify_jwt = false
 
+# pg_cron calls this with the project's secret key, which isn't a JWT, so the
+# gateway can't verify it. The function checks the key itself.
+[functions.send-notification-emails]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

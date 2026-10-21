@@ -346,3 +346,18 @@ export async function attachOperatorDocument(kind: string, path: string): Promis
   refresh();
   return { message: `${doc.label} uploaded.` };
 }
+
+// ── Reviews ─────────────────────────────────────────────────────────────────
+
+/** Anyone on the team replies to a review; an empty reply removes it. */
+export async function replyToReview(reviewId: string, reply: string): Promise<FormState> {
+  await requireOperator("/operator/reviews");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reply_to_review", {
+    p_review_id: reviewId,
+    p_reply: reply,
+  });
+  if (error) return { error: errorMessage(error) };
+  refresh();
+  return { message: reply.trim() ? "Reply posted." : "Reply removed." };
+}

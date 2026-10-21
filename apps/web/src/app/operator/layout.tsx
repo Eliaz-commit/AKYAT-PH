@@ -9,6 +9,7 @@ import { PENDING_STAGES } from "@/components/dashboard/permit";
 import { buttonClass, Skeleton } from "@/components/dashboard/ui";
 import { VerificationBadge } from "@/components/dashboard/verification-badge";
 import { initials } from "@/lib/format";
+import { getUnreadCount } from "@/lib/notifications";
 import { getOperatorContext } from "@/lib/operator";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,6 +44,7 @@ async function OperatorSidebar() {
 
   const { operator, user, role } = ctx;
   const supabase = await createClient();
+  const unread = await getUnreadCount(user.id);
   const { count: permitsToMove } = await supabase
     .from("expeditions")
     .select("id, permits!inner(stage)", { count: "exact", head: true })
@@ -56,7 +58,14 @@ async function OperatorSidebar() {
     { href: "/operator/expeditions", label: "Expeditions", icon: "expeditions" },
     { href: "/operator/permits", label: "Permits", icon: "permits", badge: permitsToMove ?? 0 },
     { href: "/operator/guides", label: "Guides", icon: "guides" },
+    { href: "/operator/reviews", label: "Reviews", icon: "reviews" },
     { href: "/operator/team", label: "Team", icon: "team" },
+    {
+      href: "/operator/notifications",
+      label: "Notifications",
+      icon: "notifications",
+      badge: unread,
+    },
     { href: "/operator/settings", label: "Settings", icon: "settings" },
   ];
   // Owners set up trips; staff run them.

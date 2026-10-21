@@ -61,3 +61,22 @@ export type PlantOrgan = (typeof PLANT_ORGANS)[number];
 
 /** Plant identifications each hiker gets per Manila day (enforced in claim_plant_identification()). */
 export const PLANT_IDS_PER_DAY = 30;
+
+/** Mirrors the notifications.kind check in the notifications migration. Change both together. */
+export const NOTIFICATION_KINDS = [
+  "booking_confirmed",
+  "booking_expired",
+  "booking_cancelled",
+  "permit_updated",
+  "clearance_reviewed",
+  "trip_completed",
+  "review_replied",
+  "booking_paid",
+  "booking_cancelled_by_hiker",
+  "clearance_submitted",
+  "review_posted",
+  "member_joined",
+  "operator_verification",
+  "operator_registered",
+] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

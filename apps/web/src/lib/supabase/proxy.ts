@@ -4,7 +4,14 @@ import type { Database } from "@akyatph/db";
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
 // Paths that need a signed-in user. Pages re-check on the server; this just redirects early.
-const PROTECTED_PREFIXES = ["/account", "/book", "/bookings", "/operator", "/admin"];
+const PROTECTED_PREFIXES = [
+  "/account",
+  "/book",
+  "/bookings",
+  "/notifications",
+  "/operator",
+  "/admin",
+];
 
 /** Refreshes the auth session on every request and writes updated cookies to the response. */
 export async function updateSession(request: NextRequest) {

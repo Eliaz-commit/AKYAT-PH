@@ -19,7 +19,13 @@ import { TrailPhoto } from "@/components/trail-photo";
 import { requireUser } from "@/lib/auth";
 import { dateRange, initials, meetingTime, peso, plural, shortDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import { BookingLive, CancelBooking, HoldCard, MedicalUpload } from "./booking-controls";
+import {
+  BookingLive,
+  CancelBooking,
+  HoldCard,
+  MedicalUpload,
+  ReviewCard,
+} from "./booking-controls";
 
 export const metadata: Metadata = { title: "My booking" };
 
@@ -45,7 +51,8 @@ async function load(id: string, userId: string) {
                     trails (name, slug, masl, difficulty, photo_path),
                     operators (name, contact_phone, contact_email)),
        participants (id, full_name, is_booker, created_at, clearances (id, kind, status, note)),
-       payments (status, provider)`,
+       payments (status, provider),
+       reviews (rating, body, operator_reply, hidden_reason)`,
     )
     .eq("id", id)
     // Operators can read their trips' bookings too; this page is the booker's.
@@ -120,6 +127,14 @@ async function Booking({ params }: Pick<PageProps<"/bookings/[id]">, "params">) 
           )}
         </div>
       </section>
+
+      {booking.status === "completed" && (
+        <ReviewCard
+          bookingId={booking.id}
+          operatorName={operator?.name ?? "the operator"}
+          review={booking.reviews}
+        />
+      )}
 
       {booking.status === "held" && (
         <HoldCard

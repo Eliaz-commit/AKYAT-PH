@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileUp, Timer, TimerOff } from "lucide-react";
+import { FileUp, Star, Timer, TimerOff } from "lucide-react";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { useNowSeconds } from "@/lib/use-now";
 import { countdown, peso, plural } from "@/lib/format";
-import { cancelBooking, payBooking, submitMedicalCertificate } from "../actions";
+import { cancelBooking, payBooking, submitMedicalCertificate, submitReview } from "../actions";
 
 export function HoldCard({
   bookingId,
@@ -253,5 +253,153 @@ export function CancelBooking({ bookingId, held }: { bookingId: string; held: bo
         </p>
       )}
     </div>
+  );
+}
+
+export type MyReview = {
+  rating: number;
+  body: string | null;
+  operator_reply: string | null;
+  hidden_reason: string | null;
+} | null;
+
+/** Rate the trip after it's over, or see and edit the rating. */
+export function ReviewCard({
+  bookingId,
+  operatorName,
+  review,
+}: {
+  bookingId: string;
+  operatorName: string;
+  review: MyReview;
+}) {
+  const [editing, setEditing] = useState(!review);
+  const [rating, setRating] = useState(review?.rating ?? 0);
+  const [body, setBody] = useState(review?.body ?? "");
+  const [pending, startTransition] = useTransition();
+  const [problem, setProblem] = useState<string>();
+
+  if (review && !editing) {
+    return (
+      <section className="rounded-card border border-line bg-surface-elevated p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">Your review</h2>
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="text-sm font-semibold text-primary hover:underline"
+          >
+            Edit
+          </button>
+        </div>
+        <div
+          className="mt-2 flex gap-0.5"
+          role="img"
+          aria-label={`${review.rating} out of 5 stars`}
+        >
+          {[1, 2, 3, 4, 5].map((i) => (
+            <StarIcon key={i} filled={i <= review.rating} />
+          ))}
+        </div>
+        {review.body && <p className="mt-2 text-body">{review.body}</p>}
+        {review.hidden_reason && (
+          <p className="mt-2 rounded-lg bg-amber-soft p-3 text-sm text-amber-text">
+            AkyatPH hid this review from other hikers: {review.hidden_reason}
+          </p>
+        )}
+        {review.operator_reply && (
+          <div className="mt-3 rounded-xl bg-surface p-3 text-sm">
+            <p className="font-semibold text-ink">Reply from {operatorName}</p>
+            <p className="mt-0.5 text-body">{review.operator_reply}</p>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (rating < 1) return setProblem("Pick a rating from 1 to 5 stars.");
+        setProblem(undefined);
+        startTransition(async () => {
+          const result = await submitReview(bookingId, rating, body);
+          if (result.error) setProblem(result.error);
+          else setEditing(false);
+        });
+      }}
+      className="rounded-card border border-amber-border bg-amber-soft/40 p-5"
+    >
+      <h2 className="text-xl font-semibold">How was your climb?</h2>
+      <p className="mt-1 text-sm text-muted">
+        Your review helps other hikers choose. It shows your first name and last initial.
+      </p>
+      <fieldset className="mt-4">
+        <legend className="sr-only">Rating</legend>
+        <div className="flex gap-1">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <label key={i} className="cursor-pointer" title={`${i} star${i === 1 ? "" : "s"}`}>
+              <input
+                type="radio"
+                name="rating"
+                value={i}
+                checked={rating === i}
+                onChange={() => setRating(i)}
+                className="sr-only"
+              />
+              <StarIcon filled={i <= rating} large />
+              <span className="sr-only">
+                {i} star{i === 1 ? "" : "s"}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label htmlFor="review-body" className="mt-4 block text-sm font-semibold text-body">
+        What should other hikers know? <span className="font-normal text-muted">(optional)</span>
+      </label>
+      <textarea
+        id="review-body"
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        rows={4}
+        maxLength={2000}
+        placeholder={`The guides, the pace, the camp, ${operatorName}'s organizing…`}
+        className="mt-1.5 w-full rounded-lg border border-input bg-white px-3 py-2 text-body outline-none focus:border-primary focus:ring-3 focus:ring-primary/15"
+      />
+      {problem && (
+        <p role="alert" className="mt-2 text-sm font-semibold text-danger">
+          {problem}
+        </p>
+      )}
+      <div className="mt-3 flex gap-2">
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-full bg-primary px-5 py-2.5 font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
+        >
+          {pending ? "Saving…" : review ? "Save review" : "Post review"}
+        </button>
+        {review && (
+          <button
+            type="button"
+            onClick={() => setEditing(false)}
+            className="rounded-full px-4 py-2.5 font-semibold text-muted hover:bg-surface-sunken"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function StarIcon({ filled, large }: { filled: boolean; large?: boolean }) {
+  return (
+    <Star
+      className={`${large ? "size-8" : "size-5"} ${filled ? "fill-amber text-amber" : "fill-white text-line-strong"}`}
+      aria-hidden
+    />
   );
 }

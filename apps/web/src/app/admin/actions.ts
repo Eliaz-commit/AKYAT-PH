@@ -186,3 +186,24 @@ export async function refundBooking(
   refresh();
   return { message: "Cancelled. Any payment was refunded and the seats went back on sale." };
 }
+
+// ── Reviews ─────────────────────────────────────────────────────────────────
+
+/** moderate_review() hides a review from the public (with a reason) or shows it again, and logs it. */
+export async function moderateReview(
+  reviewId: string,
+  hide: boolean,
+  reason: string,
+): Promise<FormState> {
+  await requireAdmin("/admin/reviews");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("moderate_review", {
+    p_review_id: reviewId,
+    p_hide: hide,
+    p_reason: reason || undefined,
+  });
+  if (error) return { error: errorMessage(error) };
+  updateTag(CATALOG_TAG);
+  refresh();
+  return {};
+}

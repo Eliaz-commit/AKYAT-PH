@@ -1,9 +1,10 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { holdSeatsInputSchema, type HoldSeatsInput } from "@akyatph/schemas";
 import { requireUser } from "@/lib/auth";
+import { CATALOG_TAG } from "@/lib/catalog";
 import { errorMessage } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
 
@@ -67,6 +68,26 @@ export async function submitMedicalCertificate(
     p_file_path: path,
   });
   if (error) return { error: errorMessage(error, "The certificate didn't save. Try again.") };
+  refresh();
+  return {};
+}
+
+/** Rates a completed trip, or edits the rating. One review per booking. */
+export async function submitReview(
+  bookingId: string,
+  rating: number,
+  body: string,
+): Promise<ActionResult> {
+  await requireUser(`/bookings/${bookingId}`);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("submit_review", {
+    p_booking_id: bookingId,
+    p_rating: rating,
+    p_body: body,
+  });
+  if (error) return { error: errorMessage(error) };
+  // Discover shows each trail's rating.
+  updateTag(CATALOG_TAG);
   refresh();
   return {};
 }
