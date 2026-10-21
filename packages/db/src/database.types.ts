@@ -392,6 +392,70 @@ export type Database = {
           },
         ]
       }
+      operator_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string | null
+          operator_id: string
+          revoked_at: string | null
+          role: Database["public"]["Enums"]["operator_member_role"]
+          token: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email: string
+          expires_at?: string
+          id?: string
+          invited_by?: string | null
+          operator_id: string
+          revoked_at?: string | null
+          role?: Database["public"]["Enums"]["operator_member_role"]
+          token?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string | null
+          operator_id?: string
+          revoked_at?: string | null
+          role?: Database["public"]["Enums"]["operator_member_role"]
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operator_invites_accepted_by_fkey"
+            columns: ["accepted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operator_invites_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operator_invites_operator_id_fkey"
+            columns: ["operator_id"]
+            isOneToOne: false
+            referencedRelation: "operators"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       operator_members: {
         Row: {
           created_at: string
@@ -951,6 +1015,7 @@ export type Database = {
         Args: { p_expedition_id: string; p_reason: string }
         Returns: undefined
       }
+      accept_operator_invite: { Args: { p_token: string }; Returns: string }
       advance_permit: {
         Args: {
           p_expedition_id: string
@@ -1073,6 +1138,7 @@ export type Database = {
       }
       claim_plant_identification: { Args: never; Returns: boolean }
       clear_purged_medical_paths: { Args: never; Returns: number }
+      complete_finished_expeditions: { Args: never; Returns: number }
       confirm_booking_payment: {
         Args: {
           p_amount_php: number
@@ -1100,6 +1166,32 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_operator_invite: {
+        Args: {
+          p_email: string
+          p_operator_id: string
+          p_role?: Database["public"]["Enums"]["operator_member_role"]
+        }
+        Returns: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string | null
+          operator_id: string
+          revoked_at: string | null
+          role: Database["public"]["Enums"]["operator_member_role"]
+          token: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "operator_invites"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -1179,10 +1271,34 @@ export type Database = {
         Args: { p_operator_id: string }
         Returns: boolean
       }
+      operator_team: {
+        Args: { p_operator_id: string }
+        Returns: {
+          email: string
+          full_name: string
+          joined_at: string
+          role: Database["public"]["Enums"]["operator_member_role"]
+          user_id: string
+        }[]
+      }
       owns_booking: { Args: { p_booking_id: string }; Returns: boolean }
       parse_medical_path: {
         Args: { p_name: string }
         Returns: Record<string, unknown>
+      }
+      preview_operator_invite: {
+        Args: { p_token: string }
+        Returns: {
+          email: string
+          expires_at: string
+          operator_name: string
+          role: Database["public"]["Enums"]["operator_member_role"]
+          status: string
+        }[]
+      }
+      remove_operator_member: {
+        Args: { p_operator_id: string; p_user_id: string }
+        Returns: undefined
       }
       request_medical_purge: { Args: never; Returns: number }
       review_clearance: {
@@ -1209,6 +1325,18 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      revoke_operator_invite: {
+        Args: { p_invite_id: string }
+        Returns: undefined
+      }
+      set_operator_member_role: {
+        Args: {
+          p_operator_id: string
+          p_role: Database["public"]["Enums"]["operator_member_role"]
+          p_user_id: string
+        }
+        Returns: undefined
       }
       submit_medical_clearance: {
         Args: { p_file_path: string; p_participant_id: string }

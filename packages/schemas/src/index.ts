@@ -65,3 +65,66 @@ export const trailFiltersSchema = z.object({
   difficultyMax: z.coerce.number().int().min(1).max(9).optional(),
 });
 export type TrailFilters = z.infer<typeof trailFiltersSchema>;
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => v || undefined)
+    .optional();
+
+// An operator's sign-up details. The admin checks the three registration numbers by hand
+// before verifying (design doc: DOT accreditation, mayor's permit, DTI or SEC registration).
+export const operatorInputSchema = z.object({
+  name: z.string().trim().min(2, "Enter your business name").max(120),
+  contactEmail: z.email("Enter an email hikers and AkyatPH can reach"),
+  contactPhone: phPhoneSchema,
+  dotAccreditationNo: z.string().trim().min(3, "Enter your DOT accreditation number").max(60),
+  mayorsPermitNo: z.string().trim().min(3, "Enter your mayor's permit number").max(60),
+  businessRegistrationNo: z
+    .string()
+    .trim()
+    .min(3, "Enter your DTI or SEC registration number")
+    .max(60),
+});
+export type OperatorInput = z.infer<typeof operatorInputSchema>;
+
+export const itineraryStepSchema = z.object({
+  day: z.coerce.number().int().min(1).max(7),
+  time: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour time, like 04:30"),
+  activity: z.string().trim().min(2).max(160),
+});
+export type ItineraryStep = z.infer<typeof itineraryStepSchema>;
+
+export const expeditionInputSchema = z
+  .object({
+    trailId: z.uuid("Choose a trail"),
+    title: z.string().trim().min(3, "At least 3 characters").max(140),
+    startDate: z.iso.date("Choose a start date"),
+    endDate: z.iso.date("Choose an end date"),
+    capacity: z.coerce.number().int().min(1, "At least 1 seat").max(200, "At most 200 seats"),
+    minParticipants: z.coerce.number().int().min(1).max(200),
+    pricePhp: z.coerce.number().min(0, "Price can't be negative").max(99_999_999),
+    meetingPoint: optionalText(200),
+    // datetime-local value, read as Manila time.
+    meetingAt: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+      .optional()
+      .or(z.literal("").transform(() => undefined)),
+    inclusions: z.array(z.string().trim().min(1).max(80)).max(20),
+    itinerary: z.array(itineraryStepSchema).max(40),
+  })
+  .refine((v) => v.endDate >= v.startDate, {
+    message: "The trip can't end before it starts",
+    path: ["endDate"],
+  })
+  .refine((v) => v.minParticipants <= v.capacity, {
+    message: "Can't be more than the seats",
+    path: ["minParticipants"],
+  });
+export type ExpeditionInput = z.infer<typeof expeditionInputSchema>;

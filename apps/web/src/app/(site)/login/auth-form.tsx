@@ -34,6 +34,12 @@ export function AuthForm() {
           That link has expired. Sign in, or create your account again.
         </p>
       )}
+      {next.startsWith("/operator/invite/") && (
+        <p className="mb-4 rounded-lg bg-primary-soft p-3 text-sm text-primary">
+          You&apos;re joining an operator&apos;s team. Sign in, or create an account, with the email
+          address the owner invited.
+        </p>
+      )}
       {/* Keyed by mode so switching tabs starts a fresh form state. */}
       <ModeForm key={mode} mode={mode} next={next} />
     </div>

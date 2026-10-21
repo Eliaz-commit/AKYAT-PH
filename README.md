@@ -59,9 +59,22 @@ It gets the schema and the catalog seed (trails and trips), but never the test a
    pnpm db:test:remote
    ```
 
-5. Point the apps at the hosted project. In `apps/mobile/.env`, set `EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the publishable key from **Project Settings → API Keys**. For sign-up to work without email links, turn off **Authentication → Sign In / Providers → Email → Confirm email** on the dev project.
+5. Point the apps at the hosted project. In `apps/mobile/.env`, set `EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the publishable key from **Project Settings → API Keys**. Put the same two values in `apps/web/.env.local` as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. For sign-up to work without email links, turn off **Authentication → Sign In / Providers → Email → Confirm email** on the dev project.
 
 After adding a migration, run `pnpm db:push:remote`, then `pnpm db:types:remote` to regenerate types from the hosted schema.
+
+### Operator and admin access
+
+The web app's operator portal lives at `/operator` and the admin pages at `/admin`. An account that registers an operator at `/operator/join` starts as pending and can only save drafts until an admin verifies it. The hosted project has no test accounts, so give your own account access after signing up:
+
+```bash
+pnpm db:grant:remote you@example.com --operator summit-trails   # owner of the seeded, verified operator
+pnpm db:grant:remote you@example.com --admin                    # verify operators at /admin/operators
+```
+
+Owners add staff from `/operator/team`: they enter the person's email and send them the invite link it makes. The link works once, for 7 days, after the person signs in with that email. Owners set up, edit, publish, and cancel trips and manage the team; staff run trips (permits, medical checks, check-in, guides).
+
+Trips close themselves: pg_cron runs `complete_finished_expeditions()` daily at 00:05 Manila, which marks every published trip that ended before today, and its paid bookings, completed.
 
 ### Medical file purge
 
@@ -122,4 +135,5 @@ design/stitch      Screenshots of the Stitch designs
 | `pnpm db:push:remote`            | Apply new migrations to the hosted dev database     |
 | `pnpm db:test:remote`            | Run the pgTAP tests on the hosted dev database      |
 | `pnpm db:seed:remote`            | Load trails and trips into the hosted dev database  |
+| `pnpm db:grant:remote`           | Make an account an operator owner or admin there    |
 | `pnpm db:types:remote`           | Regenerate TypeScript types from the hosted schema  |

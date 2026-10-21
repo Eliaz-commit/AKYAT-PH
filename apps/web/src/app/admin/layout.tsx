@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { Brand, DashboardShell } from "@/components/dashboard/shell";
+import { NavLinks } from "@/components/dashboard/nav-links";
+import { getCurrentUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+
+export default function AdminLayout({ children }: LayoutProps<"/admin">) {
+  return (
+    <DashboardShell
+      sidebar={
+        <>
+          <div className="p-4 lg:p-6">
+            <Brand label="Admin" />
+          </div>
+          <Suspense fallback={null}>
+            <AdminNav />
+          </Suspense>
+          <div className="mt-auto hidden flex-col gap-1 border-t border-line p-4 text-sm font-semibold lg:flex">
+            <Link
+              href="/operator"
+              className="rounded-xl px-3 py-2 text-body hover:bg-surface-sunken"
+            >
+              Operator portal
+            </Link>
+            <Link href="/" className="rounded-xl px-3 py-2 text-body hover:bg-surface-sunken">
+              Hiker site
+            </Link>
+          </div>
+        </>
+      }
+    >
+      {children}
+    </DashboardShell>
+  );
+}
+
+async function AdminNav() {
+  const user = await getCurrentUser();
+  // Pages 404 for non-admins; the nav just stays empty for them.
+  if (!user?.isAdmin) return null;
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("operators")
+    .select("id", { count: "exact", head: true })
+    .eq("verification_status", "pending");
+  return (
+    <NavLinks
+      items={[
+        { href: "/admin/operators", label: "Operators", icon: "operators", badge: count ?? 0 },
+      ]}
+    />
+  );
+}

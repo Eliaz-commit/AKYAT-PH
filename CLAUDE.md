@@ -3,7 +3,7 @@
 Two-sided hiking platform for the Philippines. Scope, data model, decisions, and roadmap live in the design doc:
 https://claude.ai/code/artifact/028d21fb-6439-4bf3-bb47-fc0d8e43763c. Designs are in Stitch project `7024264219031896182`.
 
-Current phase: 3 (Hiker loop). Gate: a hiker books a seat end to end on a phone. Phase 2 (Foundation) passed with every pgTAP test green.
+Current phase: 4 (Operator dashboard, in `apps/web` under `/operator` and `/admin`). Gate: the operator sees a hiker's booking land live. The mobile hiker loop (Phase 3) is done for now. Phase 2 (Foundation) passed with every pgTAP test green.
 
 ## Framework versions are newer than training data
 

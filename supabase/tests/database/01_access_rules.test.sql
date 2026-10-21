@@ -171,9 +171,11 @@ select is(
   (select count(*)::int from public.expeditions where id = 'f3000000-0000-4000-a000-000000000003'),
   0, 'staff A: cannot see operator B''s trips'
 );
-select lives_ok(
-  $$update public.expeditions set status = 'published' where id = 'f3000000-0000-4000-a000-000000000002'$$,
-  'staff A: can publish a draft (operator is verified)'
+-- RLS skips rows the policy doesn't allow, so the update runs but changes nothing.
+update public.expeditions set status = 'published' where id = 'f3000000-0000-4000-a000-000000000002';
+select is(
+  (select status::text from public.expeditions where id = 'f3000000-0000-4000-a000-000000000002'),
+  'draft', 'staff A: cannot publish a draft (owners set up trips)'
 );
 select lives_ok(
   $$select public.advance_permit('f3000000-0000-4000-a000-000000000001', 'pamb_pending', 'LGU-123')$$,

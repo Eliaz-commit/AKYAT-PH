@@ -13,6 +13,9 @@ export function SiteHeader() {
           <Link href="/" className="text-body hover:text-primary">
             Discover
           </Link>
+          <Link href="/operator" className="hidden text-body hover:text-primary sm:inline">
+            For operators
+          </Link>
           <Suspense fallback={<span className="h-9 w-20" aria-hidden />}>
             <UserMenu />
           </Suspense>
@@ -35,8 +38,15 @@ async function UserMenu() {
     );
   }
   return (
-    <Link href="/account" className="text-body hover:text-primary">
-      {user.fullName || "My account"}
-    </Link>
+    <>
+      {user.isAdmin && (
+        <Link href="/admin/operators" className="text-body hover:text-primary">
+          Admin
+        </Link>
+      )}
+      <Link href="/account" className="text-body hover:text-primary">
+        {user.fullName || "My account"}
+      </Link>
+    </>
   );
 }
