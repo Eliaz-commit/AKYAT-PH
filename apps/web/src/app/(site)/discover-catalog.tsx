@@ -193,8 +193,8 @@ export function DiscoverCatalog({
           </div>
         ) : (
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map((trail) => (
-              <TrailCard key={trail.id} trail={trail} />
+            {shown.map((trail, i) => (
+              <TrailCard key={trail.id} trail={trail} index={i} />
             ))}
           </div>
         )}

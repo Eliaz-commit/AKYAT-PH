@@ -46,16 +46,20 @@ async function AdminNav() {
   // Pages 404 for non-admins; the nav just stays empty for them.
   if (!user?.isAdmin) return null;
   const supabase = await createClient();
-  const { count } = await supabase
-    .from("operators")
-    .select("id", { count: "exact", head: true })
-    .eq("verification_status", "pending");
+  const [{ count }, { count: toPay }] = await Promise.all([
+    supabase
+      .from("operators")
+      .select("id", { count: "exact", head: true })
+      .eq("verification_status", "pending"),
+    supabase.from("payouts").select("id", { count: "exact", head: true }).eq("status", "pending"),
+  ]);
   return (
     <NavLinks
       items={[
         { href: "/admin/operators", label: "Operators", icon: "operators", badge: count ?? 0 },
         { href: "/admin/trails", label: "Trails", icon: "trails" },
         { href: "/admin/bookings", label: "Bookings", icon: "bookings" },
+        { href: "/admin/payouts", label: "Payouts", icon: "payouts", badge: toPay ?? 0 },
         { href: "/admin/reviews", label: "Reviews", icon: "reviews" },
         { href: "/admin/audit", label: "Audit log", icon: "audit" },
       ]}

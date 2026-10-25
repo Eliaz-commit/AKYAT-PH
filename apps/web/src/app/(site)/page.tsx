@@ -129,10 +129,10 @@ async function Catalog() {
 function CatalogSkeleton() {
   return (
     <div aria-busy>
-      <div className="relative z-10 -mt-10 h-40 animate-pulse rounded-sheet bg-surface-sunken md:-mt-12 md:h-32" />
+      <div className="relative z-10 -mt-10 h-40 skeleton rounded-sheet bg-surface-sunken md:-mt-12 md:h-32" />
       <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-80 animate-pulse rounded-card bg-surface-sunken" />
+          <div key={i} className="h-80 skeleton rounded-card bg-surface-sunken" />
         ))}
       </div>
     </div>

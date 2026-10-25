@@ -345,7 +345,7 @@ export function CheckoutForm({
           <button
             type="submit"
             disabled={pending}
-            className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-terracotta font-semibold text-white transition-colors hover:bg-terracotta-hover disabled:opacity-60"
+            className="press mt-4 flex h-12 w-full items-center justify-center rounded-full bg-terracotta font-semibold text-white hover:bg-terracotta-hover disabled:opacity-60"
           >
             {pending
               ? "Holding your seats…"

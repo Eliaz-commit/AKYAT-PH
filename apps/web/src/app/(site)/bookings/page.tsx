@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { ChevronRight } from "lucide-react";
 import { manilaToday } from "@akyatph/schemas";
 import { BookingPill } from "@/components/booking-pill";
@@ -18,9 +18,7 @@ export default function BookingsPage() {
       <p className="mt-1 text-muted">
         Your trips, their permits, and your group&apos;s medical certificates.
       </p>
-      <Suspense
-        fallback={<div className="mt-8 h-64 animate-pulse rounded-card bg-surface-sunken" />}
-      >
+      <Suspense fallback={<div className="mt-8 h-64 skeleton rounded-card bg-surface-sunken" />}>
         <BookingList />
       </Suspense>
     </main>
@@ -76,10 +74,10 @@ async function BookingList() {
                 {group.title} <span className="font-normal text-muted">({group.list.length})</span>
               </h2>
               <ul className="mt-3 flex flex-col gap-3">
-                {group.list.map((b) => {
+                {group.list.map((b, i) => {
                   const trip = b.expeditions!;
                   return (
-                    <li key={b.id}>
+                    <li key={b.id} className="enter-up" style={{ "--i": i } as CSSProperties}>
                       <Link
                         href={`/bookings/${b.id}`}
                         className="flex items-center gap-4 overflow-hidden rounded-card border border-line bg-surface-elevated pr-4 transition-shadow hover:shadow-raised"

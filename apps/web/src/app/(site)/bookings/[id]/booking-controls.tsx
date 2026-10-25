@@ -77,7 +77,7 @@ export function HoldCard({
                   setProblem(result.error);
                 })
               }
-              className="h-12 rounded-full bg-terracotta px-6 font-semibold text-white transition-colors hover:bg-terracotta-hover disabled:opacity-60"
+              className="press h-12 rounded-full bg-terracotta px-6 font-semibold text-white hover:bg-terracotta-hover disabled:opacity-60"
             >
               {pending ? "Paying…" : `Pay ${peso(total)}`}
             </button>

@@ -16,3 +16,83 @@
     color: var(--color-ink);
   }
 }
+
+/* ── Motion ──────────────────────────────────────────────────────────────────
+   The same rules as the app: 150–300 ms ease-out, transform and opacity only, only on
+   first load or on a change, and gentler with reduced motion. */
+
+@theme {
+  /* A strong ease-out: quick to respond, soft to land. Also drives Tailwind's ease-out. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@layer components {
+  /* Press feedback: buttons dip to 0.97 while held. */
+  .press {
+    transition-property: color, background-color, border-color, box-shadow, transform;
+    transition-duration: 160ms;
+    transition-timing-function: var(--ease-out);
+  }
+  .press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* First load: items rise 8px as they fade in, 40ms apart. Set --i to the item's index;
+     only the first six are staggered, so a long list never waits. */
+  .enter-up {
+    animation: fade-up 260ms var(--ease-out) both;
+    animation-delay: calc(min(var(--i, 0), 5) * 40ms);
+  }
+
+  /* Something that just changed in place, like a booking's status. */
+  .enter-fade {
+    animation: fade-in 200ms var(--ease-out) both;
+  }
+
+  /* A loading placeholder with a soft light sweeping across. */
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-surface-sunken);
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+
+/* Reduced motion keeps the fades and drops the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .press:active:not(:disabled) {
+    transform: none;
+  }
+  .enter-up {
+    animation-name: fade-in;
+  }
+  .skeleton::after {
+    display: none;
+  }
+}

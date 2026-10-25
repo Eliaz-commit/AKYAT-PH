@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BadgeCheck,
   Bell,
+  ChartColumn,
   ClipboardCheck,
   Contact,
   Footprints,
@@ -15,6 +16,7 @@ import {
   Star,
   Ticket,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -32,6 +34,8 @@ const ICONS = {
   bookings: Ticket,
   audit: ScrollText,
   reviews: Star,
+  analytics: ChartColumn,
+  payouts: Wallet,
 } satisfies Record<string, LucideIcon>;
 
 export type NavItem = {

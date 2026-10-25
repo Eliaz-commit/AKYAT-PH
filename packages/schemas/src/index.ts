@@ -156,6 +156,18 @@ export const trailInputSchema = z.object({
 });
 export type TrailInput = z.infer<typeof trailInputSchema>;
 
+// A guide's app code as they type it: spaces, dashes, and lowercase are fine. The 8
+// characters leave out 0, O, 1, I, and L (see new_guide_code()).
+export const guideCodeSchema = z
+  .string()
+  .transform((v) => v.toUpperCase().replace(/[^A-Z0-9]/g, ""))
+  .pipe(z.string().regex(/^[A-HJKMNP-Z2-9]{8}$/, "Enter the 8-character code from your operator"));
+
+/** "K7MPQ2XR" → "K7MP-Q2XR", easier to read out and type. */
+export function formatGuideCode(code: string): string {
+  return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
+}
+
 export const waypointInputSchema = z.object({
   kind: z.enum(WAYPOINT_KINDS),
   name: z.string().trim().min(2, "Name the stop").max(120),

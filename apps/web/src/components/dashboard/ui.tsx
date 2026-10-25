@@ -32,7 +32,7 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
 }
 
 const BUTTON_BASE =
-  "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  "press inline-flex items-center justify-center gap-2 rounded-full font-semibold disabled:cursor-not-allowed disabled:opacity-50";
 
 const BUTTON_VARIANTS = {
   primary: "bg-primary text-white hover:bg-primary-hover",
@@ -98,5 +98,5 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded-card bg-surface-sunken ${className}`} />;
+  return <div className={`skeleton rounded-card ${className}`} />;
 }

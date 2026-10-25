@@ -1,7 +1,9 @@
 import { difficultyBand, difficultyColors } from '@akyatph/ui-tokens';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { PressableScale } from '@/components/motion';
+import { RatingSummary } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import { TrailImage } from '@/components/trail-image';
 import { Badge, Button, Card, Icon } from '@/components/ui';
@@ -24,6 +26,9 @@ export type TrailSummary = {
   nextTrip: string | null;
   /** Lowest price per hiker among bookable trips. */
   fromPrice: number | null;
+  /** Average of the trail's visible reviews, and how many there are. */
+  rating: number | null;
+  reviewCount: number;
 };
 
 export type TripSummary = {
@@ -97,15 +102,14 @@ export function TrailCard({ trail, width }: { trail: TrailSummary; width: number
   const where = place(trail);
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="link"
       accessibilityLabel={`${trail.name}, ${where}`}
       onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trail.slug } })}
-      style={({ pressed }) => [
+      style={[
         styles.card,
         Shadow.card,
         { width, backgroundColor: theme.card, borderColor: theme.border },
-        pressed && styles.pressed,
       ]}>
       <TrailImage slug={trail.slug} style={styles.photo}>
         <View style={styles.photoTop}>
@@ -123,9 +127,16 @@ export function TrailCard({ trail, width }: { trail: TrailSummary; width: number
         </View>
       </TrailImage>
       <View style={styles.body}>
-        <ThemedText type="headline" themeColor="textHeading" numberOfLines={1}>
-          {trail.name}
-        </ThemedText>
+        <View style={styles.titleRow}>
+          <ThemedText
+            type="headline"
+            themeColor="textHeading"
+            numberOfLines={1}
+            style={styles.shrink}>
+            {trail.name}
+          </ThemedText>
+          <RatingSummary rating={trail.rating} count={trail.reviewCount} compact />
+        </View>
         {trail.summary ? (
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
             {trail.summary}
@@ -156,7 +167,7 @@ export function TrailCard({ trail, width }: { trail: TrailSummary; width: number
           )}
         </View>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -180,10 +191,9 @@ export function SeatsBadge({ left }: { left: number }) {
 export function TripCard({ trip }: { trip: TripSummary }) {
   const urgent = trip.seatsLeft > 0 && trip.seatsLeft <= 3;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="link"
-      onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trip.trail.slug } })}
-      style={({ pressed }) => pressed && styles.pressed}>
+      onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trip.trail.slug } })}>
       <Card style={styles.trip}>
         <View style={styles.tripTop}>
           <TrailImage slug={trip.trail.slug} style={styles.thumb} />
@@ -220,12 +230,11 @@ export function TripCard({ trip }: { trip: TripSummary }) {
           ) : null}
         </View>
       </Card>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.85 },
   shrink: { flexShrink: 1 },
   card: {
     borderRadius: Radius.xl,
@@ -268,6 +277,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   body: { padding: Spacing.three, gap: 6 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
   shelf: {
     marginTop: Spacing.two,
     borderRadius: Radius.md,

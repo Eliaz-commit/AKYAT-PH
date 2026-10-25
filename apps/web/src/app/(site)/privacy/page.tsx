@@ -86,11 +86,12 @@ export default function PrivacyPage() {
           use, ask for it to be deleted, and complain to the National Privacy Commission.
         </p>
         <p>
-          You can correct your own details on your{" "}
+          You can correct your own details, or delete your account, on your{" "}
           <Link href="/account" className="font-semibold text-primary hover:underline">
             account page
-          </Link>
-          .{" "}
+          </Link>{" "}
+          or in the app. Deleting it erases your profile and your group&apos;s details on your
+          bookings; operators keep the bookings themselves, without names, for their accounts.{" "}
           {PRIVACY_EMAIL ? (
             <>
               For anything else, email{" "}

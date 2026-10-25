@@ -16,7 +16,7 @@ export function BookingPill({ status }: { status: BookingStatus }) {
   const { label, className } = HIKER_BOOKING_STATUS[status];
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-bold tracking-[0.04em] whitespace-nowrap uppercase ${className}`}
+      className={`enter-fade inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-bold tracking-[0.04em] whitespace-nowrap uppercase ${className}`}
     >
       {label}
     </span>

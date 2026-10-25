@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Notifications" };
 export default function NotificationsPage() {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-10 md:px-8">
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-card bg-surface-sunken" />}>
+      <Suspense fallback={<div className="h-96 skeleton rounded-card bg-surface-sunken" />}>
         <Notifications />
       </Suspense>
     </main>

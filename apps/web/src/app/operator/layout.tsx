@@ -53,12 +53,16 @@ async function OperatorSidebar() {
     .gte("end_date", manilaToday())
     .in("permits.stage", PENDING_STAGES);
 
+  // Owners set up trips and see payouts; staff run trips.
+  const isOwner = role === "owner";
   const items: NavItem[] = [
     { href: "/operator", label: "Overview", icon: "overview", exact: true },
     { href: "/operator/expeditions", label: "Expeditions", icon: "expeditions" },
     { href: "/operator/permits", label: "Permits", icon: "permits", badge: permitsToMove ?? 0 },
     { href: "/operator/guides", label: "Guides", icon: "guides" },
     { href: "/operator/reviews", label: "Reviews", icon: "reviews" },
+    { href: "/operator/analytics", label: "Analytics", icon: "analytics" },
+    ...(isOwner ? [{ href: "/operator/payouts", label: "Payouts", icon: "payouts" } as const] : []),
     { href: "/operator/team", label: "Team", icon: "team" },
     {
       href: "/operator/notifications",
@@ -68,8 +72,6 @@ async function OperatorSidebar() {
     },
     { href: "/operator/settings", label: "Settings", icon: "settings" },
   ];
-  // Owners set up trips; staff run them.
-  const isOwner = role === "owner";
 
   return (
     <>

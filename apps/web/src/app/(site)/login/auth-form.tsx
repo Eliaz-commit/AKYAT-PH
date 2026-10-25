@@ -14,6 +14,7 @@ export function AuthForm() {
   const next = params.get("next") ?? "/";
   const linkExpired = params.get("error") === "link-expired";
   const googleFailed = params.get("error") === "google";
+  const accountDeleted = params.get("deleted") === "1";
   const [mode, setMode] = useState<Mode>("sign-in");
 
   return (
@@ -33,6 +34,11 @@ export function AuthForm() {
           </button>
         ))}
       </div>
+      {accountDeleted && (
+        <p role="status" className="mb-4 rounded-lg bg-primary-soft p-3 text-sm text-primary">
+          Your account is deleted. Thanks for hiking with AkyatPH.
+        </p>
+      )}
       {linkExpired && (
         <p role="alert" className="mb-4 rounded-lg bg-amber-soft p-3 text-sm text-amber-text">
           That link has expired. Sign in, or create your account again.

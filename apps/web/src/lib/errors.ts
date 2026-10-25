@@ -43,6 +43,20 @@ const MESSAGES: Record<string, string> = {
   invite_expired: "This invite has expired. Ask the owner for a new one.",
   invite_wrong_email: "This invite is for a different email address.",
   not_signed_in: "Sign in first.",
+  // Accounts
+  account_has_paid_booking:
+    "You have a paid trip coming up. Cancel it first, or wait until the trip is over.",
+  account_only_owner:
+    "You're the only owner of an operator. Make a teammate an owner first, or ask AkyatPH to close it.",
+  // Payouts
+  reference_required: "Enter the transfer reference.",
+  payout_not_found: "We couldn't find that payout.",
+  payout_already_paid: "This payout was already sent.",
+  invalid_commission: "The commission is between 0% and 50%.",
+  // Guides
+  guide_already_linked: "This guide already uses the app.",
+  guide_code_invalid: "That code doesn't match a guide.",
+  guide_code_expired: "That code has expired. Ask the operator for a new one.",
 };
 
 // Postgres error codes for problems the form can explain.

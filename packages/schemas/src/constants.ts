@@ -78,5 +78,15 @@ export const NOTIFICATION_KINDS = [
   "member_joined",
   "operator_verification",
   "operator_registered",
+  "payout_paid",
+  "guide_assigned",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+export const PAYOUT_STATUSES = ["pending", "paid"] as const;
+export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
+
+/** A guide's app code works for this many days (set in create_guide_code()). */
+export const GUIDE_CODE_DAYS = 7;
+/** A guide's hiker list closes this many days after the trip ends (enforced in guide_manifest()). */
+export const GUIDE_LIST_DAYS_AFTER = 3;

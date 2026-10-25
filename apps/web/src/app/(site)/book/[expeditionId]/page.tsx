@@ -11,9 +11,7 @@ export const metadata: Metadata = { title: "Checkout" };
 export default function BookPage({ params }: PageProps<"/book/[expeditionId]">) {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 md:px-8 md:py-10">
-      <Suspense
-        fallback={<div className="h-[640px] animate-pulse rounded-card bg-surface-sunken" />}
-      >
+      <Suspense fallback={<div className="h-[640px] skeleton rounded-card bg-surface-sunken" />}>
         <Checkout params={params} />
       </Suspense>
     </main>

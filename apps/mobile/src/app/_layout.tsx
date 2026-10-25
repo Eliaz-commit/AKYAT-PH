@@ -13,6 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { Colors, Fonts } from '@/constants/theme';
+import { NotificationsProvider } from '@/lib/notifications';
 import { SessionProvider } from '@/lib/session';
 
 SplashScreen.preventAutoHideAsync();
@@ -51,32 +52,40 @@ export default function RootLayout() {
 
   return (
     <SessionProvider>
-      <ThemeProvider value={navigationTheme}>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerBackButtonDisplayMode: 'minimal',
-            headerTintColor: Colors.primary,
-            headerShadowVisible: false,
-            headerTitleStyle: {
-              fontFamily: Fonts.headline,
-              fontSize: 17,
-              color: Colors.textHeading,
-            },
-            contentStyle: { backgroundColor: Colors.background },
-          }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="trail/[slug]" options={{ title: '' }} />
-          <Stack.Screen name="book/[expeditionId]" options={{ title: 'Checkout' }} />
-          <Stack.Screen name="booking/[id]" options={{ title: 'My booking' }} />
-          <Stack.Screen
-            name="scan"
-            options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }}
-          />
-          <Stack.Screen name="plant/result" options={{ title: '' }} />
-          <Stack.Screen name="find/[id]" options={{ title: '' }} />
-        </Stack>
-      </ThemeProvider>
+      <NotificationsProvider>
+        <ThemeProvider value={navigationTheme}>
+          <StatusBar style="dark" />
+          <Stack
+            screenOptions={{
+              headerBackButtonDisplayMode: 'minimal',
+              headerTintColor: Colors.primary,
+              headerShadowVisible: false,
+              headerTitleStyle: {
+                fontFamily: Fonts.headline,
+                fontSize: 17,
+                color: Colors.textHeading,
+              },
+              contentStyle: { backgroundColor: Colors.background },
+            }}>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="trail/[slug]" options={{ title: '' }} />
+            <Stack.Screen name="book/[expeditionId]" options={{ title: 'Checkout' }} />
+            <Stack.Screen name="booking/[id]" options={{ title: 'My booking' }} />
+            <Stack.Screen
+              name="scan"
+              options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }}
+            />
+            <Stack.Screen name="plant/result" options={{ title: '' }} />
+            <Stack.Screen name="find/[id]" options={{ title: '' }} />
+            <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+            <Stack.Screen name="guide-trips" options={{ title: 'Guide trips' }} />
+            <Stack.Screen name="guide/[id]" options={{ title: '' }} />
+            <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
+            <Stack.Screen name="reset-password" options={{ title: 'Reset password' }} />
+            <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
+          </Stack>
+        </ThemeProvider>
+      </NotificationsProvider>
     </SessionProvider>
   );
 }

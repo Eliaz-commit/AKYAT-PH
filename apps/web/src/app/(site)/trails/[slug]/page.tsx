@@ -352,10 +352,10 @@ function Reviews({ reviews, summary }: { reviews: ReviewRow[]; summary: Operator
 function TrailSkeleton() {
   return (
     <main aria-busy>
-      <div className="h-[340px] animate-pulse bg-surface-sunken md:h-[420px]" />
+      <div className="h-[340px] skeleton bg-surface-sunken md:h-[420px]" />
       <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 pt-8 md:px-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="h-96 animate-pulse rounded-card bg-surface-sunken" />
-        <div className="hidden h-56 animate-pulse rounded-card bg-surface-sunken lg:block" />
+        <div className="h-96 skeleton rounded-card bg-surface-sunken" />
+        <div className="hidden h-56 skeleton rounded-card bg-surface-sunken lg:block" />
       </div>
     </main>
   );

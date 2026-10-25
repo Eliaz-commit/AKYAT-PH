@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { CalendarDays } from "lucide-react";
 import type { TrailSummary } from "@/lib/catalog";
 import { formatDate, peso, place } from "@/lib/format";
@@ -6,9 +7,13 @@ import { DifficultyBadge } from "./difficulty-badge";
 import { RatingSummary } from "./stars";
 import { TrailPhoto } from "./trail-photo";
 
-export function TrailCard({ trail }: { trail: TrailSummary }) {
+/** `index` (its place in a grid) makes the card rise in on first load, after the ones before it. */
+export function TrailCard({ trail, index }: { trail: TrailSummary; index?: number }) {
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-card border border-line bg-surface-elevated transition-shadow hover:shadow-raised">
+    <article
+      className={`group relative flex flex-col overflow-hidden rounded-card border border-line bg-surface-elevated transition-shadow hover:shadow-raised ${index === undefined ? "" : "enter-up"}`}
+      style={index === undefined ? undefined : ({ "--i": index } as CSSProperties)}
+    >
       <TrailPhoto
         trail={trail}
         alt={trail.name}

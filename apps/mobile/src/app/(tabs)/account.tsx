@@ -1,5 +1,5 @@
 import { profileInputSchema, signInSchema, signUpSchema } from '@akyatph/schemas';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -9,10 +9,14 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { GoogleButton } from '@/components/google-button';
+import { PressableScale } from '@/components/motion';
+import { NotificationBell } from '@/components/notification-bell';
 import { ThemedText } from '@/components/themed-text';
 import { DifficultyBadge, masl, place } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
@@ -25,19 +29,26 @@ import {
   Field,
   Icon,
   IconTile,
+  Notice,
   type IconName,
 } from '@/components/ui';
 import { BottomTabInset, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { must, useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
+import { GOOGLE_ENABLED, signInWithGoogle } from '@/lib/auth';
 import { BOOKING_STATUS } from '@/lib/booking-status';
+import { errorMessage } from '@/lib/errors';
 import { formatDate, monthYear, plural, tripLength } from '@/lib/format';
+import { fetchGuideRecords } from '@/lib/guide';
+import { useUnreadNotifications } from '@/lib/notifications';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
 export default function AccountScreen() {
   const theme = useTheme();
   const { session, loading } = useSession();
+  // Set by the delete-account screen on its way out.
+  const { deleted } = useLocalSearchParams<{ deleted?: string }>();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -52,6 +63,11 @@ export default function AccountScreen() {
           ) : (
             <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
               <AppHeader screen="Profile" />
+              {deleted === '1' ? (
+                <Notice icon="check-circle-outline" title="Your account is deleted">
+                  Thanks for hiking with AkyatPH.
+                </Notice>
+              ) : null}
               <AuthForm />
             </ScrollView>
           )}
@@ -65,7 +81,9 @@ async function fetchProfile(userId: string) {
   const [profile, bookings] = await Promise.all([
     supabase
       .from('profiles')
-      .select('full_name, phone, emergency_contact_name, emergency_contact_phone, created_at')
+      .select(
+        'full_name, phone, emergency_contact_name, emergency_contact_phone, email_notifications, created_at',
+      )
       .eq('id', userId)
       .maybeSingle()
       .then(must),
@@ -113,7 +131,7 @@ function Profile({ userId, email }: { userId: string; email: string }) {
         refreshControl={
           <RefreshControl refreshing={loader.refreshing} onRefresh={loader.refresh} />
         }>
-        <AppHeader screen="Profile" />
+        <AppHeader screen="Profile" right={<NotificationBell />} />
         <ThemedText themeColor="textSecondary">
           Your profile couldn&apos;t load. Pull down to try again.
         </ThemedText>
@@ -207,7 +225,7 @@ function Profile({ userId, email }: { userId: string; email: string }) {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={loader.refreshing} onRefresh={loader.refresh} />}>
-      <AppHeader screen="Profile" />
+      <AppHeader screen="Profile" right={<NotificationBell />} />
 
       <Card style={styles.identity}>
         <View style={styles.identityTop}>
@@ -363,13 +381,135 @@ function Profile({ userId, email }: { userId: string; email: string }) {
         </Card>
       )}
 
+      <NotificationSettings
+        userId={userId}
+        email={email}
+        on={profile?.email_notifications ?? true}
+        onChanged={reload}
+      />
+
+      <GuideLink userId={userId} />
+
       <Button
         label="Sign out"
         variant="outline"
         icon="logout"
         onPress={() => supabase.auth.signOut()}
       />
+      <Button
+        label="Delete account"
+        variant="link"
+        onPress={() => router.push('/delete-account')}
+      />
     </ScrollView>
+  );
+}
+
+/** Guides open their trips here; anyone else can link their account with an operator's code. */
+function GuideLink({ userId }: { userId: string }) {
+  const loader = useLoader(userId, () => fetchGuideRecords(userId));
+  const { reload } = loader;
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
+  const operators = (loader.data ?? []).map((r) => r.operator?.name).filter(Boolean);
+  return (
+    <PressableScale accessibilityRole="link" onPress={() => router.push('/guide-trips')}>
+      <Card style={styles.guideRow}>
+        <IconTile name="hiking" size={40} background="primarySoft" color="primary" />
+        <View style={styles.flex}>
+          <ThemedText type="bodyStrong" themeColor="textHeading">
+            Guide trips
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {operators.length
+              ? `Hiker lists and check-in for ${operators.join(', ')}`
+              : "Are you a mountain guide? Link your account with your operator's code."}
+          </ThemedText>
+        </View>
+        <Icon name="chevron-right" size={22} color="textMuted" />
+      </Card>
+    </PressableScale>
+  );
+}
+
+/** In-app notifications always show; email copies can be switched off, as on the website. */
+function NotificationSettings({
+  userId,
+  email,
+  on,
+  onChanged,
+}: {
+  userId: string;
+  email: string;
+  on: boolean;
+  onChanged: () => void;
+}) {
+  const theme = useTheme();
+  const { unread } = useUnreadNotifications();
+  // The position the hiker picked; it stays once saved, and goes back if the save fails.
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function toggle(next: boolean) {
+    setPicked(next);
+    setSaving(true);
+    setProblem(null);
+    const { error } = await supabase
+      .from('profiles')
+      .update({ email_notifications: next })
+      .eq('id', userId);
+    setSaving(false);
+    if (error) {
+      setPicked(null);
+      setProblem("That didn't save. Try again.");
+    } else onChanged();
+  }
+
+  return (
+    <Card style={styles.form}>
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => router.push('/notifications')}
+        style={({ pressed }) => [styles.spread, pressed && styles.pressed]}>
+        <View style={styles.row}>
+          <Icon name="bell-outline" size={22} color="textHeading" />
+          <ThemedText type="headline" themeColor="textHeading">
+            Notifications
+          </ThemedText>
+        </View>
+        <View style={styles.row}>
+          {unread > 0 ? <Badge label={`${unread} new`} tone="accent" /> : null}
+          <Icon name="chevron-right" size={22} color="textMuted" />
+        </View>
+      </Pressable>
+      <View style={[styles.switchRow, { borderTopColor: theme.border }]}>
+        <View style={styles.flex}>
+          <ThemedText type="bodyStrong" themeColor="textHeading">
+            Email me a copy
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {email ? `Sent to ${email}. ` : ''}Updates always show here in the app.
+          </ThemedText>
+        </View>
+        <Switch
+          accessibilityLabel="Email me a copy of notifications"
+          value={picked ?? on}
+          disabled={saving}
+          onValueChange={toggle}
+          trackColor={{ true: theme.primary, false: theme.borderStrong }}
+          thumbColor={Platform.OS === 'android' ? theme.card : undefined}
+        />
+      </View>
+      {problem ? (
+        <ThemedText type="smallStrong" themeColor="danger" accessibilityLiveRegion="polite">
+          {problem}
+        </ThemedText>
+      ) : null}
+    </Card>
   );
 }
 
@@ -385,11 +525,10 @@ function TripLog({ trip }: { trip: Trip }) {
     { label: 'Hikers', value: String(trip.seats) },
   ];
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="link"
       accessibilityLabel={`${expedition.trail.name}, ${status.label}`}
-      onPress={() => router.push({ pathname: '/booking/[id]', params: { id: trip.id } })}
-      style={({ pressed }) => pressed && styles.pressed}>
+      onPress={() => router.push({ pathname: '/booking/[id]', params: { id: trip.id } })}>
       <Card style={styles.log}>
         <TrailImage slug={expedition.trail.slug} style={styles.logPhoto}>
           <View style={styles.logTop}>
@@ -456,11 +595,12 @@ function TripLog({ trip }: { trip: Trip }) {
           </View>
         </View>
       </Card>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 function AuthForm() {
+  const theme = useTheme();
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -468,6 +608,20 @@ function AuthForm() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  async function google() {
+    setError(null);
+    setNotice(null);
+    setGoogleBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (e) {
+      setError(errorMessage(e, "Google sign-in didn't finish. Try again, or use your email."));
+    } finally {
+      setGoogleBusy(false);
+    }
+  }
 
   async function submit() {
     setError(null);
@@ -512,6 +666,18 @@ function AuthForm() {
       </View>
 
       <Card style={styles.form}>
+        {GOOGLE_ENABLED ? (
+          <>
+            <GoogleButton onPress={google} busy={googleBusy} />
+            <View style={styles.divider}>
+              <View style={[styles.rule, { backgroundColor: theme.border }]} />
+              <ThemedText type="smallStrong" themeColor="textMuted">
+                or with email
+              </ThemedText>
+              <View style={[styles.rule, { backgroundColor: theme.border }]} />
+            </View>
+          </>
+        ) : null}
         {mode === 'sign-up' && (
           <Field
             label="Full name"
@@ -538,6 +704,18 @@ function AuthForm() {
           value={password}
           onChangeText={setPassword}
         />
+        {mode === 'sign-in' ? (
+          <ThemedText
+            type="smallStrong"
+            themeColor="success"
+            accessibilityRole="link"
+            onPress={() =>
+              router.push({ pathname: '/reset-password', params: { email: email.trim() } })
+            }
+            style={styles.forgot}>
+            Forgot password?
+          </ThemedText>
+        ) : null}
 
         {error && (
           <ThemedText type="smallStrong" themeColor="danger">
@@ -603,6 +781,14 @@ const styles = StyleSheet.create({
   },
   badgeRow: { flexDirection: 'row', marginTop: Spacing.two },
   form: { gap: Spacing.three },
+  guideRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.three,
+  },
   stats: { flexDirection: 'row', paddingVertical: Spacing.three + 4, paddingHorizontal: 0 },
   stat: { flex: 1, alignItems: 'center', gap: 6, paddingHorizontal: Spacing.two },
   statIcon: {
@@ -658,4 +844,7 @@ const styles = StyleSheet.create({
   },
   fact: { flex: 1, alignItems: 'center', gap: 2 },
   welcome: { alignItems: 'center', gap: Spacing.two, marginTop: Spacing.three },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
+  rule: { flex: 1, height: StyleSheet.hairlineWidth },
+  forgot: { alignSelf: 'flex-end', marginTop: -Spacing.one },
 });

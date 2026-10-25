@@ -8,6 +8,7 @@ import { getOperatorContext } from "@/lib/operator";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
 import { EmailToggle } from "../notifications/notification-controls";
+import { DeleteAccount } from "./delete-account";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "My account" };
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "My account" };
 export default function AccountPage() {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-10 md:px-8">
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-card bg-surface-sunken" />}>
+      <Suspense fallback={<div className="h-96 skeleton rounded-card bg-surface-sunken" />}>
         <Account />
       </Suspense>
     </main>
@@ -25,7 +26,7 @@ export default function AccountPage() {
 async function Account() {
   const user = await requireUser("/account");
   const supabase = await createClient();
-  const [{ data: profile }, operator] = await Promise.all([
+  const [{ data: profile }, operator, { data: blockers }] = await Promise.all([
     supabase
       .from("profiles")
       .select(
@@ -34,6 +35,7 @@ async function Account() {
       .eq("id", user.id)
       .maybeSingle(),
     getOperatorContext(),
+    supabase.rpc("account_deletion_blockers"),
   ]);
 
   const links = [
@@ -62,7 +64,7 @@ async function Account() {
             href: "/admin",
             icon: ShieldCheck,
             title: "Admin",
-            text: "Operators, trails, refunds, audit log",
+            text: "Operators, payouts, trails, refunds, audit log",
           },
         ]
       : []),
@@ -130,6 +132,8 @@ async function Account() {
         <h2 className="mb-4 text-xl font-semibold">Notifications</h2>
         <EmailToggle on={profile?.email_notifications ?? true} />
       </section>
+
+      <DeleteAccount blockers={blockers ?? []} />
     </div>
   );
 }

@@ -3,7 +3,6 @@ import { difficultyBand, difficultyColors } from '@akyatph/ui-tokens';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,6 +13,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EnterItem, Skeleton } from '@/components/motion';
+import { NotificationBell } from '@/components/notification-bell';
+import { averageRating } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import {
   BAND_LABEL,
@@ -53,7 +55,7 @@ async function fetchCatalog(): Promise<{ trails: TrailSummary[]; trips: TripSumm
     await supabase
       .from('trails')
       .select(
-        'id, slug, name, province, municipality, masl, difficulty, typical_days, summary, status, expeditions(id, title, start_date, end_date, capacity, seats_taken, price_php, status, operator:operators(name))',
+        'id, slug, name, province, municipality, masl, difficulty, typical_days, summary, status, expeditions(id, title, start_date, end_date, capacity, seats_taken, price_php, status, operator:operators(name)), reviews(rating)',
       )
       .eq('is_published', true)
       .order('masl', { ascending: false }),
@@ -61,13 +63,16 @@ async function fetchCatalog(): Promise<{ trails: TrailSummary[]; trips: TripSumm
   const today = manilaToday();
   const trails: TrailSummary[] = [];
   const trips: TripSummary[] = [];
-  for (const { expeditions, ...trail } of rows ?? []) {
+  for (const { expeditions, reviews, ...trail } of rows ?? []) {
     // RLS already limits trips to verified operators; keep the ones still open for booking.
     const open = expeditions.filter((e) => e.status === 'published' && e.start_date > today);
     trails.push({
       ...trail,
       nextTrip: open.map((e) => e.start_date).sort()[0] ?? null,
       fromPrice: open.length ? Math.min(...open.map((e) => e.price_php)) : null,
+      // RLS leaves out hidden reviews.
+      rating: averageRating(reviews.map((r) => r.rating)),
+      reviewCount: reviews.length,
     });
     for (const e of open) {
       trips.push({
@@ -135,12 +140,15 @@ export default function DiscoverScreen() {
           <AppHeader
             screen="Discover"
             right={
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={session ? 'Your profile' : 'Sign in'}
-                onPress={() => router.navigate('/account')}>
-                <Avatar name={typeof name === 'string' ? name : ''} size={42} />
-              </Pressable>
+              <View style={styles.headerRight}>
+                <NotificationBell />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={session ? 'Your profile' : 'Sign in'}
+                  onPress={() => router.navigate('/account')}>
+                  <Avatar name={typeof name === 'string' ? name : ''} size={42} />
+                </Pressable>
+              </View>
             }
           />
 
@@ -233,7 +241,16 @@ export default function DiscoverScreen() {
           </ScrollView>
 
           {catalog.loading ? (
-            <ActivityIndicator style={styles.loading} />
+            <View style={styles.placeholder}>
+              <Skeleton style={styles.skeletonHead} />
+              <View style={styles.skeletonRow}>
+                <Skeleton style={[styles.skeletonCard, { width: cardWidth }]} />
+                <Skeleton style={[styles.skeletonCard, { width: cardWidth }]} />
+              </View>
+              <Skeleton style={styles.skeletonHead} />
+              <Skeleton style={styles.skeletonTrip} />
+              <Skeleton style={styles.skeletonTrip} />
+            </View>
           ) : catalog.error ? (
             <Notice icon="wifi-off" tone="warning" title="Trails couldn't load">
               Pull down to try again.
@@ -259,8 +276,10 @@ export default function DiscoverScreen() {
                   snapToInterval={cardWidth + Spacing.three}
                   style={styles.bleed}
                   contentContainerStyle={styles.carousel}>
-                  {trails.map((t) => (
-                    <TrailCard key={t.id} trail={t} width={cardWidth} />
+                  {trails.map((t, i) => (
+                    <EnterItem key={t.id} index={i}>
+                      <TrailCard trail={t} width={cardWidth} />
+                    </EnterItem>
                   ))}
                 </ScrollView>
               ) : filtered ? (
@@ -291,7 +310,11 @@ export default function DiscoverScreen() {
                 </ThemedText>
               </View>
               {trips.length ? (
-                trips.map((trip) => <TripCard key={trip.id} trip={trip} />)
+                trips.map((trip, i) => (
+                  <EnterItem key={trip.id} index={i}>
+                    <TripCard trip={trip} />
+                  </EnterItem>
+                ))
               ) : (
                 <ThemedText themeColor="textSecondary">
                   {filtered ? 'No departures match.' : 'No trips are open for booking yet.'}
@@ -347,6 +370,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.four,
   },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -370,7 +394,11 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   chipDot: { width: 8, height: 8, borderRadius: 4 },
-  loading: { marginTop: Spacing.five },
+  placeholder: { gap: Spacing.three, marginTop: Spacing.two },
+  skeletonHead: { height: 22, width: '55%', borderRadius: Radius.sm },
+  skeletonRow: { flexDirection: 'row', gap: Spacing.three, overflow: 'hidden' },
+  skeletonCard: { height: 300 },
+  skeletonTrip: { height: 150 },
   sectionHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',

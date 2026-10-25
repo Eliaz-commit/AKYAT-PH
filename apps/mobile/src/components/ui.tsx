@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AnimatedPressable, usePressFeedback } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Shadow, Spacing, Type, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -67,22 +68,26 @@ export function Button({
   style,
 }: ButtonProps) {
   const theme = useTheme();
+  const press = usePressFeedback();
   const palette = BUTTON_COLORS[variant];
   const small = size === 'sm';
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={onPress}
-      style={({ pressed }) => [
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      style={[
         styles.button,
         small && styles.buttonSmall,
         palette.background && { backgroundColor: theme[palette.background] },
         palette.border && { borderWidth: 1.5, borderColor: theme[palette.border] },
-        (pressed || busy) && styles.pressed,
+        busy && styles.pressed,
         disabled && styles.disabled,
         style,
+        press.style,
       ]}>
       {busy ? (
         <ActivityIndicator color={theme[palette.text]} />
@@ -98,7 +103,7 @@ export function Button({
           {iconRight ? <Icon name={iconRight} size={small ? 16 : 20} color={palette.text} /> : null}
         </>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -293,7 +298,7 @@ export function Notice({
   );
 }
 
-export function Field({ label, ...input }: TextInputProps & { label: string }) {
+export function Field({ label, style, ...input }: TextInputProps & { label: string }) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
   return (
@@ -320,6 +325,7 @@ export function Field({ label, ...input }: TextInputProps & { label: string }) {
             backgroundColor: theme.card,
           },
           focused && styles.inputFocused,
+          style,
         ]}
       />
     </View>

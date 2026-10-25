@@ -320,6 +320,26 @@ export async function removeGuide(guideId: string): Promise<FormState> {
   return {};
 }
 
+/** A one-time code the guide types into the app to link their account (7 days). */
+export async function createGuideCode(guideId: string): Promise<FormState> {
+  await requireOperator("/operator/guides");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_guide_code", { p_guide_id: guideId });
+  if (error) return { error: errorMessage(error) };
+  refresh();
+  return {};
+}
+
+/** Unlinks the guide's account, or drops their unused code. */
+export async function revokeGuideAccess(guideId: string): Promise<FormState> {
+  await requireOperator("/operator/guides");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("revoke_guide_access", { p_guide_id: guideId });
+  if (error) return { error: errorMessage(error) };
+  refresh();
+  return {};
+}
+
 // ── Registration documents ──────────────────────────────────────────────────
 
 /**

@@ -1,15 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, type ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EnterItem, PressableScale, Skeleton } from '@/components/motion';
+import { NotificationBell } from '@/components/notification-bell';
 import { ThemedText } from '@/components/themed-text';
 import { TrailImage } from '@/components/trail-image';
 import { AppHeader, Badge, Button, Card, Icon, IconTile } from '@/components/ui';
@@ -80,7 +75,7 @@ export default function BookingsScreen() {
           }
           ListHeaderComponent={
             <View style={styles.header}>
-              <AppHeader screen="Bookings" />
+              <AppHeader screen="Bookings" right={<NotificationBell />} />
               <ThemedText type="title" themeColor="textHeading" style={styles.title}>
                 My bookings
               </ThemedText>
@@ -89,40 +84,44 @@ export default function BookingsScreen() {
               </ThemedText>
             </View>
           }
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const status = BOOKING_STATUS[item.status];
             const trip = item.expedition;
             return (
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel={`${trip.trail.name}, ${status.label}`}
-                onPress={() => router.push({ pathname: '/booking/[id]', params: { id: item.id } })}
-                style={({ pressed }) => pressed && styles.pressed}>
-                <Card style={styles.card}>
-                  <TrailImage slug={trip.trail.slug} style={styles.thumb} />
-                  <View style={styles.cardBody}>
-                    <Badge label={status.label} tone={status.tone} />
-                    <ThemedText type="headlineSm" themeColor="textHeading" numberOfLines={1}>
-                      {trip.trail.name}
-                    </ThemedText>
-                    <View style={styles.row}>
-                      <Icon name="calendar-blank-outline" size={14} color="textSecondary" />
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {dateRange(trip.start_date, trip.end_date)}
+              // Rows that render on first load rise in; ones reached by scrolling just appear.
+              <EnterItem index={index} animate={index < 8}>
+                <PressableScale
+                  accessibilityRole="link"
+                  accessibilityLabel={`${trip.trail.name}, ${status.label}`}
+                  onPress={() =>
+                    router.push({ pathname: '/booking/[id]', params: { id: item.id } })
+                  }>
+                  <Card style={styles.card}>
+                    <TrailImage slug={trip.trail.slug} style={styles.thumb} />
+                    <View style={styles.cardBody}>
+                      <Badge label={status.label} tone={status.tone} />
+                      <ThemedText type="headlineSm" themeColor="textHeading" numberOfLines={1}>
+                        {trip.trail.name}
                       </ThemedText>
+                      <View style={styles.row}>
+                        <Icon name="calendar-blank-outline" size={14} color="textSecondary" />
+                        <ThemedText type="small" themeColor="textSecondary">
+                          {dateRange(trip.start_date, trip.end_date)}
+                        </ThemedText>
+                      </View>
+                      <View style={styles.spread}>
+                        <ThemedText type="small" themeColor="textMuted">
+                          {plural(item.seats, 'hiker')} · {item.reference}
+                        </ThemedText>
+                        <ThemedText type="smallStrong" themeColor="accent">
+                          {peso(item.total_php)}
+                        </ThemedText>
+                      </View>
                     </View>
-                    <View style={styles.spread}>
-                      <ThemedText type="small" themeColor="textMuted">
-                        {plural(item.seats, 'hiker')} · {item.reference}
-                      </ThemedText>
-                      <ThemedText type="smallStrong" themeColor="accent">
-                        {peso(item.total_php)}
-                      </ThemedText>
-                    </View>
-                  </View>
-                  <Icon name="chevron-right" size={22} color="textMuted" />
-                </Card>
-              </Pressable>
+                    <Icon name="chevron-right" size={22} color="textMuted" />
+                  </Card>
+                </PressableScale>
+              </EnterItem>
             );
           }}
           ListEmptyComponent={
@@ -131,7 +130,11 @@ export default function BookingsScreen() {
                 Bookings couldn&apos;t load. Pull down to try again.
               </ThemedText>
             ) : bookings.loading ? (
-              <ActivityIndicator />
+              <View style={styles.placeholder}>
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} style={styles.skeletonRow} />
+                ))}
+              </View>
             ) : (
               <Card style={styles.empty}>
                 <IconTile
@@ -183,7 +186,8 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   centerText: { textAlign: 'center' },
-  pressed: { opacity: 0.85 },
+  placeholder: { gap: Spacing.three },
+  skeletonRow: { height: 108 },
   card: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
   thumb: { width: 76, height: 76, borderRadius: Radius.md },
   cardBody: { flex: 1, gap: 4 },

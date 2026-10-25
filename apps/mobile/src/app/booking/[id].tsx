@@ -1,4 +1,4 @@
-import { MEDICAL_RETENTION_DAYS, type PermitStage } from '@akyatph/schemas';
+import { HOLD_MINUTES, MEDICAL_RETENTION_DAYS, type PermitStage } from '@akyatph/schemas';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import {
@@ -10,7 +10,16 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
+import { FadeInView } from '@/components/motion';
+import { StarPicker, Stars } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import { AltitudeChip, DifficultyBadge } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
@@ -19,6 +28,7 @@ import {
   Badge,
   Button,
   Card,
+  Field,
   Icon,
   IconTile,
   Notice,
@@ -41,7 +51,7 @@ async function fetchBooking(id: string) {
     await supabase
       .from('bookings')
       .select(
-        'id, reference, status, seats, total_php, hold_expires_at, cancel_reason, expedition:expeditions(id, title, start_date, end_date, meeting_point, meeting_at, inclusions, trail:trails(name, slug, masl, difficulty), operator:operators(name, contact_phone, contact_email)), participants(id, full_name, is_booker, created_at, clearances(id, kind, status, note)), payments(status, provider, amount_php)',
+        'id, reference, status, seats, total_php, hold_expires_at, cancel_reason, expedition:expeditions(id, title, start_date, end_date, meeting_point, meeting_at, inclusions, trail:trails(name, slug, masl, difficulty), operator:operators(name, contact_phone, contact_email)), participants(id, full_name, is_booker, created_at, clearances(id, kind, status, note)), payments(status, provider, amount_php), review:reviews(rating, body, operator_reply, hidden_reason)',
       )
       .eq('id', id)
       .order('created_at', { referencedTable: 'participants' })
@@ -133,6 +143,14 @@ export default function BookingScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
         <Summary booking={booking} />
+        {booking.status === 'completed' ? (
+          <ReviewCard
+            bookingId={booking.id}
+            operatorName={booking.expedition.operator.name}
+            review={booking.review}
+            onSaved={reload}
+          />
+        ) : null}
         {booking.status === 'held' ? <HoldCard booking={booking} onPaid={reload} /> : null}
         {permit && booking.status !== 'held' && booking.status !== 'expired' ? (
           <PermitTimeline permit={permit} />
@@ -171,7 +189,10 @@ function Summary({ booking }: { booking: Booking }) {
     <Card style={styles.summary}>
       <TrailImage slug={trip.trail.slug} style={styles.hero}>
         <View style={styles.heroTop}>
-          <Badge label={status.label} tone={status.tone} icon={STATUS_ICON[status.tone]} />
+          {/* Keyed by status, so a live change (paid, checked in) fades the new badge in. */}
+          <FadeInView key={booking.status}>
+            <Badge label={status.label} tone={status.tone} icon={STATUS_ICON[status.tone]} />
+          </FadeInView>
         </View>
         <View style={styles.heroBottom}>
           <AltitudeChip value={trip.trail.masl} />
@@ -198,6 +219,121 @@ function Summary({ booking }: { booking: Booking }) {
           </ThemedText>
         ) : null}
       </View>
+    </Card>
+  );
+}
+
+/** Rate the trip once it's over, or see and edit the rating. */
+function ReviewCard({
+  bookingId,
+  operatorName,
+  review,
+  onSaved,
+}: {
+  bookingId: string;
+  operatorName: string;
+  review: Booking['review'];
+  onSaved: () => void;
+}) {
+  const theme = useTheme();
+  const [editing, setEditing] = useState(!review);
+  const [rating, setRating] = useState(review?.rating ?? 0);
+  const [body, setBody] = useState(review?.body ?? '');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  if (review && !editing) {
+    return (
+      <Card style={styles.section}>
+        <CardTitle
+          icon="star-outline"
+          title="Your review"
+          right={
+            <Button
+              label="Edit"
+              variant="link"
+              size="sm"
+              onPress={() => {
+                setRating(review.rating);
+                setBody(review.body ?? '');
+                setEditing(true);
+              }}
+            />
+          }
+        />
+        <Stars rating={review.rating} size={22} />
+        {review.body ? <ThemedText>{review.body}</ThemedText> : null}
+        {review.hidden_reason ? (
+          <Notice icon="eye-off-outline" tone="warning">
+            {`AkyatPH hid this review from other hikers: ${review.hidden_reason}`}
+          </Notice>
+        ) : null}
+        {review.operator_reply ? (
+          <View style={[styles.info, styles.reply, { backgroundColor: theme.surfaceLow }]}>
+            <ThemedText type="smallStrong" themeColor="textHeading">
+              Reply from {operatorName}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {review.operator_reply}
+            </ThemedText>
+          </View>
+        ) : null}
+      </Card>
+    );
+  }
+
+  async function save() {
+    if (rating < 1) {
+      setProblem('Pick a rating from 1 to 5 stars.');
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    const { error } = await supabase.rpc('submit_review', {
+      p_booking_id: bookingId,
+      p_rating: rating,
+      p_body: body,
+    });
+    setBusy(false);
+    if (error) {
+      setProblem(errorMessage(error));
+      return;
+    }
+    setEditing(false);
+    onSaved();
+  }
+
+  return (
+    <Card tone="warmBackground" style={[styles.hold, { borderColor: theme.warmBorder }]}>
+      <ThemedText type="headline" themeColor="textHeading">
+        How was your climb?
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Your review helps other hikers choose. It shows your first name and last initial.
+      </ThemedText>
+      <StarPicker
+        value={rating}
+        onChange={(n) => {
+          setRating(n);
+          setProblem(null);
+        }}
+      />
+      <Field
+        label="What should other hikers know? (optional)"
+        value={body}
+        onChangeText={setBody}
+        multiline
+        maxLength={2000}
+        placeholder={`The guides, the pace, the camp, ${operatorName}'s organizing…`}
+        style={styles.reviewInput}
+      />
+      {problem ? (
+        <ThemedText type="smallStrong" themeColor="danger" accessibilityLiveRegion="polite">
+          {problem}
+        </ThemedText>
+      ) : null}
+      <Button label={review ? 'Save review' : 'Post review'} onPress={save} busy={busy} />
+      {review ? <Button label="Cancel" variant="link" onPress={() => setEditing(false)} /> : null}
     </Card>
   );
 }
@@ -277,6 +413,7 @@ function HoldCard({ booking, onPaid }: { booking: Booking; onPaid: () => void })
               </ThemedText>
             </View>
           </View>
+          <HoldBar secondsLeft={secondsLeft} />
           <ThemedText type="small" themeColor="warmText">
             Pay before the timer ends to confirm {plural(booking.seats, 'seat')}.
           </ThemedText>
@@ -295,6 +432,27 @@ function HoldCard({ booking, onPaid }: { booking: Booking; onPaid: () => void })
         </ThemedText>
       ) : null}
     </Card>
+  );
+}
+
+/**
+ * The hold draining away: green with time to spare, amber under 5 minutes, terracotta in the
+ * last minute. It drains linearly, as a clock does; with Reduce Motion on it steps each second.
+ */
+function HoldBar({ secondsLeft }: { secondsLeft: number }) {
+  const theme = useTheme();
+  const reduce = useReducedMotion();
+  const fraction = Math.max(0, Math.min(1, secondsLeft / (HOLD_MINUTES * 60)));
+  const left = useSharedValue(fraction);
+  useEffect(() => {
+    left.set(reduce ? fraction : withTiming(fraction, { duration: 1000, easing: Easing.linear }));
+  }, [fraction, reduce, left]);
+  const drain = useAnimatedStyle(() => ({ transform: [{ scaleX: left.get() }] }));
+  const color = secondsLeft <= 60 ? theme.accent : secondsLeft <= 300 ? theme.warm : theme.primary;
+  return (
+    <View style={[styles.holdTrack, { backgroundColor: theme.warmBorder }]} aria-hidden>
+      <Animated.View style={[styles.holdFill, { backgroundColor: color }, drain]} />
+    </View>
   );
 }
 
@@ -363,13 +521,16 @@ function PermitTimeline({ permit }: { permit: NonNullable<Loaded['permit']> }) {
                     !done &&
                       !active && { backgroundColor: theme.card, borderColor: theme.borderStrong },
                   ]}>
-                  {done ? (
-                    <Icon name="check" size={20} color="onPrimary" />
-                  ) : active ? (
-                    <Icon name="timer-sand" size={18} color="onPrimary" />
-                  ) : (
-                    <View style={[styles.pendingDot, { backgroundColor: theme.borderStrong }]} />
-                  )}
+                  {/* Keyed by state, so a stage moving live fades its new mark in. */}
+                  <FadeInView key={done ? 'done' : active ? 'active' : 'pending'}>
+                    {done ? (
+                      <Icon name="check" size={20} color="onPrimary" />
+                    ) : active ? (
+                      <Icon name="timer-sand" size={18} color="onPrimary" />
+                    ) : (
+                      <View style={[styles.pendingDot, { backgroundColor: theme.borderStrong }]} />
+                    )}
+                  </FadeInView>
                 </View>
                 {!last ? (
                   <View
@@ -749,6 +910,8 @@ const styles = StyleSheet.create({
   },
   summaryBody: { padding: Spacing.three, gap: Spacing.two },
   hold: { borderWidth: 1, gap: Spacing.three - 4 },
+  holdTrack: { height: 6, borderRadius: Radius.full, overflow: 'hidden' },
+  holdFill: { height: '100%', width: '100%', transformOrigin: 'left' },
   section: { gap: Spacing.three },
   step: { flexDirection: 'row', gap: Spacing.three - 4 },
   rail: { alignItems: 'center', width: 40 },
@@ -776,6 +939,8 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     padding: Spacing.three - 4,
   },
+  reply: { flexDirection: 'column', gap: 2 },
+  reviewInput: { minHeight: 110, paddingTop: 12, textAlignVertical: 'top' },
   member: {
     borderWidth: 1,
     borderRadius: Radius.lg,

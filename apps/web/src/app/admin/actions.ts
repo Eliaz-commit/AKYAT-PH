@@ -207,3 +207,44 @@ export async function moderateReview(
   refresh();
   return {};
 }
+
+// ── Payouts ─────────────────────────────────────────────────────────────────
+
+/** mark_payout_paid() records the transfer, logs it, and tells the operator's owners. */
+export async function markPayoutPaid(
+  payoutId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin("/admin/payouts");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mark_payout_paid", {
+    p_payout_id: payoutId,
+    p_reference: String(formData.get("reference") ?? ""),
+  });
+  if (error) return { error: errorMessage(error) };
+  refresh();
+  return { message: "Marked sent. The owners were told." };
+}
+
+/** set_operator_commission() takes a fraction and logs the change; the form speaks percent. */
+export async function setCommission(
+  operatorId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin("/admin/payouts");
+  const raw = String(formData.get("percent") ?? "").trim();
+  const percent = Number(raw);
+  if (raw === "" || !Number.isFinite(percent) || percent < 0 || percent > 50) {
+    return { error: errorMessage({ hint: "invalid_commission" }) };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_operator_commission", {
+    p_operator_id: operatorId,
+    p_rate: Math.round(percent * 100) / 10_000,
+  });
+  if (error) return { error: errorMessage(error) };
+  refresh();
+  return { message: "Saved. It applies to trips that end from now on." };
+}

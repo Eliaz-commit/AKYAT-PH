@@ -5,11 +5,13 @@ import {
   ClipboardCheck,
   Hourglass,
   MessageSquareReply,
+  Mountain,
   Star,
   Stethoscope,
   Store,
   Ticket,
   UserPlus,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { NotificationKind } from "@akyatph/schemas";
@@ -31,6 +33,8 @@ const KIND: Record<NotificationKind, { icon: LucideIcon; tone: string }> = {
   member_joined: { icon: UserPlus, tone: "bg-sky-50 text-sky-800" },
   operator_verification: { icon: BadgeCheck, tone: "bg-primary-soft text-primary" },
   operator_registered: { icon: Store, tone: "bg-sky-50 text-sky-800" },
+  payout_paid: { icon: Wallet, tone: "bg-primary-soft text-primary" },
+  guide_assigned: { icon: Mountain, tone: "bg-primary-soft text-primary" },
 };
 
 /** The user's notifications, newest first. Each opens through /notifications/<id>/open, which marks it read. */

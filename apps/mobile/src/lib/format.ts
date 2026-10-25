@@ -85,6 +85,15 @@ export function monthYear(timestamp: string): string {
   return `${MONTHS[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
 }
 
+/** "Just now", "12 min ago", "3 h ago", or "Oct 10" once it's a day old. */
+export function timeAgo(timestamp: string, now: number = Date.now()): string {
+  const minutes = Math.floor((now - Date.parse(timestamp)) / 60_000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`;
+  return shortDate(timestamp);
+}
+
 /** "14:05" from a number of seconds. */
 export function countdown(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -93,4 +102,9 @@ export function countdown(seconds: number): string {
 
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Whole days from one YYYY-MM-DD date to another: 1 for tomorrow, -1 for yesterday. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }

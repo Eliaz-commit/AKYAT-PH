@@ -103,7 +103,7 @@ export type Database = {
       }
       bookings: {
         Row: {
-          booker_id: string
+          booker_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -120,7 +120,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          booker_id: string
+          booker_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
           checked_in_at?: string | null
@@ -137,7 +137,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          booker_id?: string
+          booker_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
           checked_in_at?: string | null
@@ -347,30 +347,39 @@ export type Database = {
       guides: {
         Row: {
           accreditation_no: string | null
+          app_code: string | null
+          app_code_expires_at: string | null
           association: string | null
           created_at: string
           full_name: string
           id: string
+          linked_at: string | null
           operator_id: string
           phone: string | null
           user_id: string | null
         }
         Insert: {
           accreditation_no?: string | null
+          app_code?: string | null
+          app_code_expires_at?: string | null
           association?: string | null
           created_at?: string
           full_name: string
           id?: string
+          linked_at?: string | null
           operator_id: string
           phone?: string | null
           user_id?: string | null
         }
         Update: {
           accreditation_no?: string | null
+          app_code?: string | null
+          app_code_expires_at?: string | null
           association?: string | null
           created_at?: string
           full_name?: string
           id?: string
+          linked_at?: string | null
           operator_id?: string
           phone?: string | null
           user_id?: string | null
@@ -539,6 +548,42 @@ export type Database = {
           },
         ]
       }
+      operator_terms: {
+        Row: {
+          commission_rate: number
+          operator_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          commission_rate?: number
+          operator_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          commission_rate?: number
+          operator_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operator_terms_operator_id_fkey"
+            columns: ["operator_id"]
+            isOneToOne: true
+            referencedRelation: "operators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operator_terms_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       operators: {
         Row: {
           business_registration_file: string | null
@@ -701,6 +746,79 @@ export type Database = {
             columns: ["booking_id"]
             isOneToOne: false
             referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payouts: {
+        Row: {
+          commission_php: number
+          commission_rate: number
+          created_at: string
+          expedition_id: string
+          gross_php: number
+          hikers: number
+          id: string
+          net_php: number
+          operator_id: string
+          paid_at: string | null
+          paid_by: string | null
+          paid_reference: string | null
+          status: Database["public"]["Enums"]["payout_status"]
+          updated_at: string
+        }
+        Insert: {
+          commission_php: number
+          commission_rate: number
+          created_at?: string
+          expedition_id: string
+          gross_php: number
+          hikers: number
+          id?: string
+          net_php: number
+          operator_id: string
+          paid_at?: string | null
+          paid_by?: string | null
+          paid_reference?: string | null
+          status?: Database["public"]["Enums"]["payout_status"]
+          updated_at?: string
+        }
+        Update: {
+          commission_php?: number
+          commission_rate?: number
+          created_at?: string
+          expedition_id?: string
+          gross_php?: number
+          hikers?: number
+          id?: string
+          net_php?: number
+          operator_id?: string
+          paid_at?: string | null
+          paid_by?: string | null
+          paid_reference?: string | null
+          status?: Database["public"]["Enums"]["payout_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payouts_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: true
+            referencedRelation: "expeditions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payouts_operator_id_fkey"
+            columns: ["operator_id"]
+            isOneToOne: false
+            referencedRelation: "operators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payouts_paid_by_fkey"
+            columns: ["paid_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1150,7 +1268,7 @@ export type Database = {
       _cancel_booking: {
         Args: { p_booking_id: string; p_reason: string }
         Returns: {
-          booker_id: string
+          booker_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1177,11 +1295,20 @@ export type Database = {
         Args: { p_expedition_id: string; p_reason: string }
         Returns: undefined
       }
+      _create_payout: { Args: { p_expedition_id: string }; Returns: undefined }
       accept_operator_invite: { Args: { p_token: string }; Returns: string }
+      account_deletion_blockers: {
+        Args: never
+        Returns: {
+          label: string
+          reason: string
+          ref: string
+        }[]
+      }
       admin_cancel_booking: {
         Args: { p_booking_id: string; p_reason: string }
         Returns: {
-          booker_id: string
+          booker_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1246,7 +1373,7 @@ export type Database = {
       cancel_booking: {
         Args: { p_booking_id: string; p_reason?: string }
         Returns: {
-          booker_id: string
+          booker_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1301,7 +1428,7 @@ export type Database = {
       check_in_booking: {
         Args: { p_booking_id: string }
         Returns: {
-          booker_id: string
+          booker_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1323,6 +1450,13 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      claim_guide_code: {
+        Args: { p_code: string }
+        Returns: {
+          guide_id: string
+          operator_name: string
+        }[]
       }
       claim_notification_emails: {
         Args: { p_limit?: number }
@@ -1346,7 +1480,7 @@ export type Database = {
           p_provider_ref: string
         }
         Returns: {
-          booker_id: string
+          booker_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1365,6 +1499,28 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_guide_code: {
+        Args: { p_guide_id: string }
+        Returns: {
+          accreditation_no: string | null
+          app_code: string | null
+          app_code_expires_at: string | null
+          association: string | null
+          created_at: string
+          full_name: string
+          id: string
+          linked_at: string | null
+          operator_id: string
+          phone: string | null
+          user_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "guides"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -1395,10 +1551,50 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      delete_my_account: { Args: never; Returns: undefined }
       expire_holds: { Args: never; Returns: number }
       finish_notification_emails: {
         Args: { p_failed?: string[]; p_sent: string[]; p_skipped?: string[] }
         Returns: undefined
+      }
+      guide_manifest: {
+        Args: { p_expedition_id: string }
+        Returns: {
+          age: number
+          booking_id: string
+          booking_status: Database["public"]["Enums"]["booking_status"]
+          checked_in_at: string
+          emergency_contact_name: string
+          emergency_contact_phone: string
+          fees: Database["public"]["Enums"]["clearance_status"]
+          full_name: string
+          is_booker: boolean
+          medical: Database["public"]["Enums"]["clearance_status"]
+          orientation: Database["public"]["Enums"]["clearance_status"]
+          participant_id: string
+          phone: string
+          reference: string
+          seats: number
+        }[]
+      }
+      guide_trips: {
+        Args: never
+        Returns: {
+          checked_in: number
+          end_date: string
+          expedition_id: string
+          hikers: number
+          meeting_at: string
+          meeting_point: string
+          operator_name: string
+          permit_stage: Database["public"]["Enums"]["permit_stage"]
+          start_date: string
+          status: Database["public"]["Enums"]["expedition_status"]
+          title: string
+          trail_masl: number
+          trail_name: string
+          trail_slug: string
+        }[]
       }
       has_booking_on: { Args: { p_expedition_id: string }; Returns: boolean }
       hold_seats: {
@@ -1408,7 +1604,7 @@ export type Database = {
           p_participants: Json
         }
         Returns: {
-          booker_id: string
+          booker_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1434,12 +1630,38 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_operator_member: { Args: { p_operator_id: string }; Returns: boolean }
       is_operator_owner: { Args: { p_operator_id: string }; Returns: boolean }
+      is_trip_guide: { Args: { p_expedition_id: string }; Returns: boolean }
       list_expired_medical_files: {
         Args: { p_limit?: number }
         Returns: string[]
       }
       manila_today: { Args: never; Returns: string }
       mark_notifications_read: { Args: { p_ids?: string[] }; Returns: number }
+      mark_payout_paid: {
+        Args: { p_payout_id: string; p_reference: string }
+        Returns: {
+          commission_php: number
+          commission_rate: number
+          created_at: string
+          expedition_id: string
+          gross_php: number
+          hikers: number
+          id: string
+          net_php: number
+          operator_id: string
+          paid_at: string | null
+          paid_by: string | null
+          paid_reference: string | null
+          status: Database["public"]["Enums"]["payout_status"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "payouts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       medical_files_on_hold: {
         Args: { p_participant_id: string }
         Returns: boolean
@@ -1447,7 +1669,7 @@ export type Database = {
       mock_pay: {
         Args: { p_booking_id: string }
         Returns: {
-          booker_id: string
+          booker_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1498,6 +1720,7 @@ export type Database = {
         }
       }
       new_booking_reference: { Args: never; Returns: string }
+      new_guide_code: { Args: never; Returns: string }
       notify: {
         Args: {
           p_body: string
@@ -1533,6 +1756,29 @@ export type Database = {
           joined_at: string
           role: Database["public"]["Enums"]["operator_member_role"]
           user_id: string
+        }[]
+      }
+      operator_trip_stats: {
+        Args: { p_from?: string; p_operator_id: string; p_to?: string }
+        Returns: {
+          avg_rating: number
+          cancelled_bookings: number
+          capacity: number
+          checked_in_seats: number
+          end_date: string
+          expedition_id: string
+          expired_holds: number
+          gross_php: number
+          paid_bookings: number
+          paid_seats: number
+          price_php: number
+          refunded_php: number
+          review_count: number
+          start_date: string
+          status: Database["public"]["Enums"]["expedition_status"]
+          title: string
+          trail_name: string
+          trail_slug: string
         }[]
       }
       owns_booking: { Args: { p_booking_id: string }; Returns: boolean }
@@ -1609,9 +1855,25 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      revoke_guide_access: { Args: { p_guide_id: string }; Returns: undefined }
       revoke_operator_invite: {
         Args: { p_invite_id: string }
         Returns: undefined
+      }
+      set_operator_commission: {
+        Args: { p_operator_id: string; p_rate: number }
+        Returns: {
+          commission_rate: number
+          operator_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "operator_terms"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       set_operator_member_role: {
         Args: {
@@ -1717,6 +1979,7 @@ export type Database = {
       operator_member_role: "owner" | "staff"
       operator_verification: "pending" | "verified" | "rejected" | "suspended"
       payment_status: "pending" | "succeeded" | "failed" | "refunded"
+      payout_status: "pending" | "paid"
       permit_stage:
         | "lgu_pending"
         | "pamb_pending"
@@ -1876,6 +2139,7 @@ export const Constants = {
       operator_member_role: ["owner", "staff"],
       operator_verification: ["pending", "verified", "rejected", "suspended"],
       payment_status: ["pending", "succeeded", "failed", "refunded"],
+      payout_status: ["pending", "paid"],
       permit_stage: [
         "lgu_pending",
         "pamb_pending",

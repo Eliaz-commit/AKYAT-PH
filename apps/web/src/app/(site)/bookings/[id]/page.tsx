@@ -32,9 +32,7 @@ export const metadata: Metadata = { title: "My booking" };
 export default function BookingPage({ params }: PageProps<"/bookings/[id]">) {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-8 md:px-8 md:py-10">
-      <Suspense
-        fallback={<div className="h-[640px] animate-pulse rounded-card bg-surface-sunken" />}
-      >
+      <Suspense fallback={<div className="h-[640px] skeleton rounded-card bg-surface-sunken" />}>
         <Booking params={params} />
       </Suspense>
     </main>
@@ -103,7 +101,8 @@ async function Booking({ params }: Pick<PageProps<"/bookings/[id]">, "params">) 
           className="h-48"
         >
           <div className="absolute top-3 left-3">
-            <BookingPill status={booking.status} />
+            {/* Keyed by status, so a live change (paid, checked in) fades the new pill in. */}
+            <BookingPill key={booking.status} status={booking.status} />
           </div>
           <div className="absolute bottom-3 left-3 flex gap-2">
             <span className="rounded-full bg-[#012d1d]/80 px-2.5 py-1 text-xs font-bold text-white">

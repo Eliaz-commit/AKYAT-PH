@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ElevationProfile, km, parseProfile, profileStats } from '@/components/elevation-profile';
+import { RatingSummary, Stars, averageRating } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import { BAND_LABEL, SeatsBadge, masl, place } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
@@ -35,9 +36,11 @@ import { useTheme } from '@/hooks/use-theme';
 import {
   dateParts,
   dateRange,
+  formatDate,
   meetingTime,
   peso,
   plural,
+  shortDate,
   tripLength,
   weekdayRange,
 } from '@/lib/format';
@@ -90,15 +93,54 @@ async function fetchTrail(slug: string) {
     await supabase
       .from('expeditions')
       .select(
-        'id, title, start_date, end_date, capacity, seats_taken, price_php, inclusions, itinerary, meeting_point, meeting_at, operator:operators(name)',
+        'id, title, start_date, end_date, capacity, seats_taken, price_php, inclusions, itinerary, meeting_point, meeting_at, operator_id, operator:operators(name)',
       )
       .eq('trail_id', trail.id)
       .eq('status', 'published')
       .gt('start_date', manilaToday())
       .order('start_date'),
   );
-  return { trail, trips: trips ?? [] };
+
+  // RLS leaves out hidden reviews. The list shows the newest 20; averages count them all.
+  const operatorIds = [...new Set((trips ?? []).map((t) => t.operator_id))];
+  const [reviews, trailRatings, operatorRatings] = await Promise.all([
+    supabase
+      .from('reviews')
+      .select(
+        'id, rating, body, author_name, operator_reply, created_at, expedition:expeditions(title, start_date), operator:operators(name)',
+      )
+      .eq('trail_id', trail.id)
+      .order('created_at', { ascending: false })
+      .limit(20)
+      .then(must),
+    supabase.from('reviews').select('rating').eq('trail_id', trail.id).then(must),
+    operatorIds.length
+      ? supabase
+          .from('reviews')
+          .select('operator_id, rating')
+          .in('operator_id', operatorIds)
+          .then(must)
+      : [],
+  ]);
+  const ratingOf = (ratings: { rating: number }[]): Rating => ({
+    rating: averageRating(ratings.map((r) => r.rating)),
+    count: ratings.length,
+  });
+  const operatorRating: Record<string, Rating> = {};
+  for (const id of operatorIds) {
+    operatorRating[id] = ratingOf((operatorRatings ?? []).filter((r) => r.operator_id === id));
+  }
+  return {
+    trail,
+    trips: trips ?? [],
+    reviews: reviews ?? [],
+    trailRating: ratingOf(trailRatings ?? []),
+    operatorRating,
+  };
 }
+
+type Rating = { rating: number | null; count: number };
+type Review = NonNullable<Awaited<ReturnType<typeof fetchTrail>>>['reviews'][number];
 
 export default function TrailScreen() {
   const theme = useTheme();
@@ -124,7 +166,7 @@ export default function TrailScreen() {
     );
   }
 
-  const { trail, trips } = data;
+  const { trail, trips, reviews, trailRating, operatorRating } = data;
   const band = difficultyBand(trail.difficulty);
   const trip =
     trips.find((t) => t.id === picked) ?? trips.find((t) => t.capacity > t.seats_taken) ?? null;
@@ -412,6 +454,11 @@ export default function TrailScreen() {
                       Tour operator for this trip
                     </ThemedText>
                   </View>
+                  <RatingSummary
+                    rating={operatorRating[trip.operator_id]?.rating ?? null}
+                    count={operatorRating[trip.operator_id]?.count ?? 0}
+                    compact
+                  />
                 </View>
                 <Badge label="Verified operator" tone="success" icon="check-decagram" />
                 {trip.meeting_point ? (
@@ -485,6 +532,8 @@ export default function TrailScreen() {
               ) : null}
             </>
           ) : null}
+
+          <Reviews reviews={reviews} summary={trailRating} />
         </View>
       </ScrollView>
 
@@ -525,6 +574,56 @@ export default function TrailScreen() {
         />
       </BottomBar>
     </View>
+  );
+}
+
+/** Reviews from hikers who went, newest first. */
+function Reviews({ reviews, summary }: { reviews: Review[]; summary: Rating }) {
+  const theme = useTheme();
+  return (
+    <>
+      <SectionTitle
+        icon="star-outline"
+        right={<RatingSummary rating={summary.rating} count={summary.count} />}>
+        Reviews
+      </SectionTitle>
+      {reviews.length === 0 ? (
+        <ThemedText themeColor="textSecondary">
+          No reviews yet. Hikers can review a trip on this trail once they&apos;ve climbed it.
+        </ThemedText>
+      ) : (
+        reviews.map((r) => (
+          <Card key={r.id}>
+            <View style={styles.spread}>
+              <Stars rating={r.rating} />
+              <ThemedText type="small" themeColor="textMuted">
+                {shortDate(r.created_at)}
+              </ThemedText>
+            </View>
+            {r.body ? <ThemedText>{r.body}</ThemedText> : null}
+            <ThemedText type="small" themeColor="textMuted">
+              <ThemedText type="smallStrong" themeColor="textHeading">
+                {r.author_name}
+              </ThemedText>
+              {r.expedition
+                ? ` · ${r.expedition.title}, ${formatDate(r.expedition.start_date)}`
+                : ''}
+              {r.operator ? ` · with ${r.operator.name}` : ''}
+            </ThemedText>
+            {r.operator_reply ? (
+              <View style={[styles.reply, { backgroundColor: theme.surfaceLow }]}>
+                <ThemedText type="smallStrong" themeColor="textHeading">
+                  Reply from {r.operator?.name ?? 'the operator'}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {r.operator_reply}
+                </ThemedText>
+              </View>
+            ) : null}
+          </Card>
+        ))
+      )}
+    </>
   );
 }
 
@@ -621,4 +720,5 @@ const styles = StyleSheet.create({
   },
   included: { flexDirection: 'row', gap: Spacing.three - 4, alignItems: 'flex-start' },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  reply: { borderRadius: Radius.md, padding: Spacing.three - 4, gap: 2, marginTop: Spacing.one },
 });

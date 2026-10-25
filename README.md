@@ -91,11 +91,24 @@ The web app's "Continue with Google" button stays hidden until you set it up:
 
 For the local stack, put the client ID and secret in `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` and set `enabled = true` under `[auth.external.google]` in `supabase/config.toml`.
 
+The mobile app uses the same Google provider. It signs in through the phone's sign-in sheet and comes back to `akyatph://auth/callback`, so that address has to be allowed too:
+
+1. In **Authentication → URL Configuration**, add `akyatph://**` to the redirect URLs.
+2. Set `EXPO_PUBLIC_AUTH_GOOGLE=true` in `apps/mobile/.env` and restart Expo.
+
+The app uses `akyatph://` even in Expo Go, because Supabase refuses return addresses with an IP address in them (Expo Go's `exp://192.168.…`). On iPhone the sign-in sheet catches the address itself, so this works in Expo Go. On Android it needs a development build.
+
+### Password reset
+
+The mobile app resets passwords with a 6-digit code from the email, so it works wherever the hiker reads their email. Supabase's default reset email only has a link, so change it on the hosted project: **Authentication → Emails → Reset Password**, set the subject to `Your AkyatPH password reset code`, and paste the body of `supabase/templates/recovery.html` (it shows `{{ .Token }}`). The local stack picks the template up from `supabase/config.toml`.
+
+Supabase's built-in email sender allows only a few emails an hour. Set up custom SMTP (**Authentication → Emails → SMTP Settings**) before real hikers use it.
+
 The privacy notice at `/privacy` lists `NEXT_PUBLIC_PRIVACY_EMAIL` as the contact for privacy requests. Set it once AkyatPH has a Data Protection Officer.
 
 ### Notifications
 
-Database triggers write a notification when something happens that someone should hear about: hikers hear about payments, expired holds, cancellations and refunds, permit stages, certificate reviews, the end of their trip (with a prompt to review), and operator replies; operator teams hear about paid and cancelled bookings, certificates to review, new reviews, and new teammates; owners hear about verification decisions; admins hear about new operators. Nobody is notified about their own action, except the booking confirmation. They show at `/notifications` (and `/operator/notifications`), live through Realtime.
+Database triggers write a notification when something happens that someone should hear about: hikers hear about payments, expired holds, cancellations and refunds, permit stages, certificate reviews, the end of their trip (with a prompt to review), and operator replies; operator teams hear about paid and cancelled bookings, certificates to review, new reviews, and new teammates; owners hear about verification decisions; admins hear about new operators. Nobody is notified about their own action, except the booking confirmation. They show at `/notifications` (and `/operator/notifications`), live through Realtime. The mobile app shows the same list behind the bell on Discover, Bookings, and Profile; operator and admin notifications open only on the website.
 
 Each one is also emailed, unless the person turned email off on their account page. The `send-notification-emails` Edge Function sends through [Resend](https://resend.com); pg_cron asks it to send whenever an email is waiting, and drops any that waited over an hour. Until `RESEND_API_KEY` is set, waiting emails are skipped and notifications only show in the app. To turn email on:
 
@@ -128,6 +141,20 @@ select vault.create_secret('<default secret key>', 'service_role_key');
 ```
 
 The function only accepts the key its runtime holds as `SUPABASE_SERVICE_ROLE_KEY`, so after rotating the secret key, update the Vault copy with `vault.update_secret`. Each run's counts land in `net._http_response`.
+
+### Deleting an account
+
+Hikers delete their own account from the account page on the website or from Profile in the app (`delete_my_account()`). It erases the profile, reviews, plant finds and their photos, notifications, and team memberships, and the hiker details (names, birthdates, contacts, clearances) on their bookings. The bookings and payments stay, without a booker, for the operator's accounts. A paid trip that hasn't finished blocks it (cancel it first), and so does being an operator's only owner; `account_deletion_blockers()` lists what's in the way. Unpaid holds are cancelled. The apps delete the plant photos through the Storage API first, since SQL can't delete storage files; the deleted hikers' medical certificates no longer have a participant, so the daily medical file purge removes them.
+
+### Analytics and payouts
+
+`/operator/analytics` shows the whole team how trips sell, who checks in, and how hikers rate them, by month, trip, and trail (`operator_trip_stats()`).
+
+When a trip completes, a payout is worked out from its paid bookings: what hikers paid, less AkyatPH's commission. Each operator's rate lives in `operator_terms` (10% to start; admins change it at `/admin/payouts`, and only trips that end afterwards use the new rate). Admins send the money outside the app, by bank transfer or e-wallet, then record the transfer reference at `/admin/payouts`; the operator's owners get a notification. Owners see their payouts at `/operator/payouts`; staff don't.
+
+### Guides in the app
+
+Operator staff give a guide app access from `/operator/guides`, which makes an 8-character code that works once, for 7 days. The guide enters it in the app under **Profile → Guide trips**. A code is used rather than a link because a link wouldn't open Expo Go, and a code can be read out or texted. Once a trip's permit names them, the guide sees it in the app with its paid hikers (names, ages, phones, emergency contacts, and clearance status; no birthdates, files, or payments) and checks groups in under the same rules as staff. They're notified when a permit names them, and the hiker list closes 3 days after the trip.
 
 ### Plant identification
 
