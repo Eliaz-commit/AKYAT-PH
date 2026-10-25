@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState, useState, type ComponentProps } from "react";
+import { useActionState, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { signIn, signInWithGoogle, signUp, type AuthFormState } from "./actions";
+import { Field } from "./field";
 
 // Shown once the Google provider is switched on in Supabase (README, Google sign-in).
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_AUTH_GOOGLE === "true";
@@ -110,6 +112,14 @@ function ModeForm({ mode, next }: { mode: Mode; next: string }) {
         autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
         errors={state.fieldErrors?.password}
       />
+      {mode === "sign-in" && (
+        <Link
+          href={`/reset-password?next=${encodeURIComponent(next)}`}
+          className="-mt-2 self-end text-sm font-semibold text-primary hover:underline"
+        >
+          Forgot password?
+        </Link>
+      )}
 
       {state.error && (
         <p role="alert" className="text-sm font-medium text-danger">
@@ -130,35 +140,6 @@ function ModeForm({ mode, next }: { mode: Mode; next: string }) {
         {pending ? "One moment…" : mode === "sign-in" ? "Sign in" : "Create account"}
       </button>
     </form>
-  );
-}
-
-function Field({
-  label,
-  errors,
-  ...input
-}: ComponentProps<"input"> & { label: string; name: string; errors?: string[] }) {
-  const id = `field-${input.name}`;
-  const errorId = `${id}-error`;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-semibold text-body">
-        {label}
-      </label>
-      <input
-        id={id}
-        required
-        aria-invalid={errors ? true : undefined}
-        aria-describedby={errors ? errorId : undefined}
-        className="h-11 rounded-lg border border-input bg-white px-3 text-body outline-none focus:border-primary focus:ring-3 focus:ring-primary/15"
-        {...input}
-      />
-      {errors && (
-        <p id={errorId} className="text-xs text-danger">
-          {errors.join(" ")}
-        </p>
-      )}
-    </div>
   );
 }
 

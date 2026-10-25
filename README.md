@@ -100,7 +100,7 @@ The app uses `akyatph://` even in Expo Go, because Supabase refuses return addre
 
 ### Password reset
 
-The mobile app resets passwords with a 6-digit code from the email, so it works wherever the hiker reads their email. Supabase's default reset email only has a link, so change it on the hosted project: **Authentication → Emails → Reset Password**, set the subject to `Your AkyatPH password reset code`, and paste the body of `supabase/templates/recovery.html` (it shows `{{ .Token }}`). The local stack picks the template up from `supabase/config.toml`.
+The app and the website (`/reset-password`, linked from sign-in) reset passwords with a 6-digit code from the email, so it works wherever the hiker reads their email. Supabase's default reset email only has a link, so change it on the hosted project: **Authentication → Emails → Reset Password**, set the subject to `Your AkyatPH password reset code`, and paste the body of `supabase/templates/recovery.html` (it shows `{{ .Token }}`). The local stack picks the template up from `supabase/config.toml`.
 
 Supabase's built-in email sender allows only a few emails an hour. Set up custom SMTP (**Authentication → Emails → SMTP Settings**) before real hikers use it.
 
