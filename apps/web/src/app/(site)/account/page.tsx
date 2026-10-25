@@ -10,33 +10,44 @@ import { signOut } from "../login/actions";
 import { EmailToggle } from "../notifications/notification-controls";
 import { DeleteAccount } from "./delete-account";
 import { ProfileForm } from "./profile-form";
+import { SecurityForms } from "./security-forms";
 
 export const metadata: Metadata = { title: "My account" };
 
-export default function AccountPage() {
+export default function AccountPage({ searchParams }: PageProps<"/account">) {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-10 md:px-8">
       <Suspense fallback={<div className="h-96 skeleton rounded-card bg-surface-sunken" />}>
-        <Account />
+        <Account searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function Account() {
+async function Account({ searchParams }: Pick<PageProps<"/account">, "searchParams">) {
   const user = await requireUser("/account");
   const supabase = await createClient();
-  const [{ data: profile }, operator, { data: blockers }] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select(
-        "full_name, phone, emergency_contact_name, emergency_contact_phone, email_notifications",
-      )
-      .eq("id", user.id)
-      .maybeSingle(),
-    getOperatorContext(),
-    supabase.rpc("account_deletion_blockers"),
-  ]);
+  const [{ data: profile }, operator, { data: blockers }, { data: auth }, params] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select(
+          "full_name, phone, emergency_contact_name, emergency_contact_phone, email_notifications",
+        )
+        .eq("id", user.id)
+        .maybeSingle(),
+      getOperatorContext(),
+      supabase.rpc("account_deletion_blockers"),
+      // Asks the auth server, not the cookie, for sign-in methods and a pending email change.
+      supabase.auth.getUser(),
+      searchParams,
+    ]);
+  const providers = new Set(auth.user?.identities?.map((i) => i.provider) ?? []);
+  // /auth/confirm sends people here after the first of two email-change links.
+  const emailNotice =
+    params.email === "confirm-other"
+      ? "One link done. Now open the link we sent to your other email address to finish."
+      : null;
 
   const links = [
     {
@@ -127,6 +138,14 @@ async function Account() {
           }}
         />
       </section>
+
+      <SecurityForms
+        email={user.email ?? ""}
+        pendingEmail={auth.user?.new_email ?? null}
+        hasPassword={providers.has("email")}
+        hasGoogle={providers.has("google")}
+        notice={emailNotice}
+      />
 
       <section className="rounded-card border border-line bg-surface-elevated p-6">
         <h2 className="mb-4 text-xl font-semibold">Notifications</h2>

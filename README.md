@@ -104,6 +104,12 @@ The app and the website (`/reset-password`, linked from sign-in) reset passwords
 
 Supabase's built-in email sender allows only a few emails an hour. Set up custom SMTP (**Authentication → Emails → SMTP Settings**) before real hikers use it.
 
+Signed-in hikers change their email and password from the account page. A password change asks for the current one; accounts that only use Google can add a password there. An email change sends a confirmation link that lands on `/auth/confirm`; with Supabase's **Secure email change** on (the default), both the old and new address get one and both must be opened.
+
+### Search and sharing
+
+`/robots.txt` lets search engines into the public pages only, and `/sitemap.xml` lists Discover, every published trail, and the privacy notice. Links shared on Facebook, Messenger, and similar apps show a picture: the site's for most pages, and on trail pages the trail's photo, name, and basics. All of these build their links from `NEXT_PUBLIC_SITE_URL`, so set it to the deployed address in production. The pictures use Plus Jakarta Sans from `apps/web/assets/fonts`.
+
 The privacy notice at `/privacy` lists `NEXT_PUBLIC_PRIVACY_EMAIL` as the contact for privacy requests. Set it once AkyatPH has a Data Protection Officer.
 
 ### Notifications

@@ -16,11 +16,29 @@ export async function generateMetadata({ params }: PageProps<"/trails/[slug]">):
   const { slug } = await params;
   const { data } = await createPublicClient()
     .from("trails")
-    .select("name, summary")
+    .select("name, summary, province")
     .eq("slug", slug)
     .eq("is_published", true)
     .maybeSingle();
-  return data ? { title: data.name, description: data.summary ?? undefined } : { title: "Trail" };
+  if (!data) return { title: "Trail" };
+  const description =
+    data.summary ??
+    `Book a guided climb of ${data.name} in ${data.province} with a verified operator.`;
+  // A page's openGraph replaces the root layout's whole, so the site details repeat here.
+  // The share picture comes from opengraph-image.tsx next to this page.
+  return {
+    title: data.name,
+    description,
+    alternates: { canonical: `/trails/${slug}` },
+    openGraph: {
+      type: "website",
+      siteName: "AkyatPH",
+      locale: "en_PH",
+      url: `/trails/${slug}`,
+      title: `${data.name} · AkyatPH`,
+      description,
+    },
+  };
 }
 
 export default function TrailPage({ params }: PageProps<"/trails/[slug]">) {
