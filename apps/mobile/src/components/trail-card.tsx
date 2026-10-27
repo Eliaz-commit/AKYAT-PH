@@ -2,7 +2,7 @@ import { difficultyBand, difficultyColors } from '@akyatph/ui-tokens';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { PressableScale } from '@/components/motion';
+import { HeartButton, PressableScale } from '@/components/motion';
 import { RatingSummary } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import { TrailImage } from '@/components/trail-image';
@@ -10,6 +10,7 @@ import { Badge, Button, Card, Icon } from '@/components/ui';
 import { Radius, Shadow, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDate, peso, plural, tripLabel } from '@/lib/format';
+import { useSavedTrails } from '@/lib/saved';
 
 export type TrailSummary = {
   id: string;
@@ -99,6 +100,8 @@ export function AltitudeChip({ value, where }: { value: number; where?: string }
 /** Featured summit card: photo, difficulty, altitude, and the next trip. */
 export function TrailCard({ trail, width }: { trail: TrailSummary; width: number }) {
   const theme = useTheme();
+  const saved = useSavedTrails();
+  const isSaved = saved.ids.has(trail.id);
   const where = place(trail);
 
   return (
@@ -113,14 +116,23 @@ export function TrailCard({ trail, width }: { trail: TrailSummary; width: number
       ]}>
       <TrailImage slug={trail.slug} style={styles.photo}>
         <View style={styles.photoTop}>
-          <DifficultyBadge difficulty={trail.difficulty} onPhoto />
-          {trail.status !== 'open' ? (
-            <Badge
-              label={trail.status === 'closed' ? 'Closed' : 'Restricted'}
-              tone="accent"
-              icon="alert-outline"
-            />
-          ) : null}
+          <View style={styles.photoBadges}>
+            <DifficultyBadge difficulty={trail.difficulty} onPhoto />
+            {trail.status !== 'open' ? (
+              <Badge
+                label={trail.status === 'closed' ? 'Closed' : 'Restricted'}
+                tone="accent"
+                icon="alert-outline"
+              />
+            ) : null}
+          </View>
+          <HeartButton
+            onPhoto
+            size={36}
+            saved={isSaved}
+            onPress={() => saved.toggle(trail.id)}
+            label={isSaved ? `Remove ${trail.name} from saved` : `Save ${trail.name}`}
+          />
         </View>
         <View style={styles.photoBottom}>
           <AltitudeChip value={trail.masl} where={where} />
@@ -241,13 +253,15 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
-  photo: { height: 176 },
+  photo: { height: 204 },
   photoTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: Spacing.two,
     padding: Spacing.three - 4,
   },
+  photoBadges: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   photoBottom: {
     position: 'absolute',
     left: Spacing.three - 4,

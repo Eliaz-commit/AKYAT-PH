@@ -1,9 +1,17 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CountUp, EASE_OUT } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Card, Icon, IconTile, Notice, type IconName } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -61,6 +69,18 @@ export function PlantResult({
   if (note?.blooms) facts.push(['calendar-blank-outline', 'Blooms', note.blooms]);
   if (note?.habitat) facts.push(['pine-tree', 'Habitat', note.habitat]);
 
+  // The sheet rises over the photo as the result opens, and the match counts up.
+  const reduce = useReducedMotion();
+  const risen = useSharedValue(0);
+  useEffect(() => {
+    risen.set(withDelay(80, withTiming(1, { duration: 420, easing: EASE_OUT })));
+  }, [risen]);
+  const rise = useAnimatedStyle(() => ({
+    opacity: risen.get(),
+    transform: [{ translateY: reduce ? 0 : (1 - risen.get()) * 48 }],
+  }));
+  const sure = match.score >= UNSURE_SCORE;
+
   return (
     <ScrollView
       style={{ backgroundColor: theme.card }}
@@ -85,15 +105,25 @@ export function PlantResult({
         </View>
       </View>
 
-      <View style={[styles.sheet, { backgroundColor: theme.card }]}>
+      <Animated.View style={[styles.sheet, { backgroundColor: theme.card }, rise]}>
         <View style={[styles.handle, { backgroundColor: theme.border }]} />
 
         <View style={styles.badges}>
-          <Badge
-            label={`${Math.round(match.score * 100)}% match`}
-            tone={match.score >= UNSURE_SCORE ? 'dark' : 'neutral'}
-            icon="check-circle"
-          />
+          <View
+            style={[styles.match, { backgroundColor: sure ? theme.primary : theme.surface }]}
+            accessible
+            accessibilityLabel={`${Math.round(match.score * 100)}% match`}>
+            <Icon name="check-circle" size={14} color={sure ? 'onPrimary' : 'textSecondary'} />
+            <CountUp
+              key={match.scientificName}
+              value={Math.round(match.score * 100)}
+              format={(n) => `${Math.round(n)}% MATCH`}
+              duration={800}
+              delay={250}
+              type="label"
+              themeColor={sure ? 'onPrimary' : 'textSecondary'}
+            />
+          </View>
           {note?.is_ph_endemic ? (
             <Badge label="PH endemic" tone="warning" icon="check-decagram" />
           ) : null}
@@ -195,7 +225,7 @@ export function PlantResult({
         <ThemedText type="small" themeColor="textMuted" style={styles.credit}>
           Identified with Pl@ntNet
         </ThemedText>
-      </View>
+      </Animated.View>
     </ScrollView>
   );
 }
@@ -228,6 +258,14 @@ const styles = StyleSheet.create({
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  match: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: Radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
   names: { gap: 2, marginTop: -Spacing.two },
   scientific: { fontSize: 18, lineHeight: 24 },
   facts: { flexDirection: 'row', gap: Spacing.two },

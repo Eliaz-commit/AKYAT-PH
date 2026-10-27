@@ -148,9 +148,13 @@ select vault.create_secret('<default secret key>', 'service_role_key');
 
 The function only accepts the key its runtime holds as `SUPABASE_SERVICE_ROLE_KEY`, so after rotating the secret key, update the Vault copy with `vault.update_secret`. Each run's counts land in `net._http_response`.
 
+### Saved trails and badges
+
+Hikers save trails with the heart on Discover and on trail pages, and find them on Profile under **Saved** (`saved_trails`, readable and writable only by their owner). Profile also adds up their finished trips: summits, kilometers and meters climbed (from each trail's elevation profile, jump-off to summit), and summit badges such as Cloud Chaser and Cordillera 3. Badges are worked out in the app from completed bookings (`apps/mobile/src/lib/badges.ts`), so nothing about them is stored.
+
 ### Deleting an account
 
-Hikers delete their own account from the account page on the website or from Profile in the app (`delete_my_account()`). It erases the profile, reviews, plant finds and their photos, notifications, and team memberships, and the hiker details (names, birthdates, contacts, clearances) on their bookings. The bookings and payments stay, without a booker, for the operator's accounts. A paid trip that hasn't finished blocks it (cancel it first), and so does being an operator's only owner; `account_deletion_blockers()` lists what's in the way. Unpaid holds are cancelled. The apps delete the plant photos through the Storage API first, since SQL can't delete storage files; the deleted hikers' medical certificates no longer have a participant, so the daily medical file purge removes them.
+Hikers delete their own account from the account page on the website or from Profile in the app (`delete_my_account()`). It erases the profile, reviews, saved trails, plant finds and their photos, notifications, and team memberships, and the hiker details (names, birthdates, contacts, clearances) on their bookings. The bookings and payments stay, without a booker, for the operator's accounts. A paid trip that hasn't finished blocks it (cancel it first), and so does being an operator's only owner; `account_deletion_blockers()` lists what's in the way. Unpaid holds are cancelled. The apps delete the plant photos through the Storage API first, since SQL can't delete storage files; the deleted hikers' medical certificates no longer have a participant, so the daily medical file purge removes them.
 
 ### Analytics and payouts
 

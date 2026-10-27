@@ -15,10 +15,12 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
+  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 
-import { FadeInView } from '@/components/motion';
+import { DrawnCheck, EASE_OUT, FadeInView, PopIn, haptic } from '@/components/motion';
 import { StarPicker, Stars } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import { AltitudeChip, DifficultyBadge } from '@/components/trail-card';
@@ -77,6 +79,8 @@ export default function BookingScreen() {
     fetchBooking(id),
   );
   const expeditionId = data?.booking.expedition.id;
+  // Set when the hiker pays on this screen, for a moment of "you're booked".
+  const [justPaid, setJustPaid] = useState(false);
 
   // Live updates: payment confirmations, permit stages, and clearance reviews.
   const onChange = useEffectEvent(() => reload());
@@ -143,6 +147,7 @@ export default function BookingScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
         <Summary booking={booking} />
+        {justPaid && booking.status === 'confirmed' ? <PaidCard /> : null}
         {booking.status === 'completed' ? (
           <ReviewCard
             bookingId={booking.id}
@@ -151,7 +156,16 @@ export default function BookingScreen() {
             onSaved={reload}
           />
         ) : null}
-        {booking.status === 'held' ? <HoldCard booking={booking} onPaid={reload} /> : null}
+        {booking.status === 'held' ? (
+          <HoldCard
+            booking={booking}
+            onPaid={() => {
+              haptic.success();
+              setJustPaid(true);
+              reload();
+            }}
+          />
+        ) : null}
         {permit && booking.status !== 'held' && booking.status !== 'expired' ? (
           <PermitTimeline permit={permit} />
         ) : null}
@@ -220,6 +234,28 @@ function Summary({ booking }: { booking: Booking }) {
         ) : null}
       </View>
     </Card>
+  );
+}
+
+/** Shown once, right after paying here: a check that draws in and what happens next. */
+function PaidCard() {
+  const theme = useTheme();
+  return (
+    <PopIn>
+      <Card tone="primarySoft" style={styles.paid}>
+        <View style={[styles.paidMark, { backgroundColor: theme.primary }]}>
+          <DrawnCheck size={30} strokeWidth={3} delay={150} />
+        </View>
+        <View style={styles.flex}>
+          <ThemedText type="headlineSm" themeColor="onPrimarySoft">
+            You&apos;re booked!
+          </ThemedText>
+          <ThemedText type="small" themeColor="onPrimarySoft">
+            Your seats are paid for. The permit updates here as the operator files it.
+          </ThemedText>
+        </View>
+      </Card>
+    </PopIn>
   );
 }
 
@@ -513,6 +549,7 @@ function PermitTimeline({ permit }: { permit: NonNullable<Loaded['permit']> }) {
           return (
             <View key={step.stage} style={styles.step}>
               <View style={styles.rail}>
+                {active ? <Halo /> : null}
                 <View
                   style={[
                     styles.stepDot,
@@ -524,7 +561,7 @@ function PermitTimeline({ permit }: { permit: NonNullable<Loaded['permit']> }) {
                   {/* Keyed by state, so a stage moving live fades its new mark in. */}
                   <FadeInView key={done ? 'done' : active ? 'active' : 'pending'}>
                     {done ? (
-                      <Icon name="check" size={20} color="onPrimary" />
+                      <DrawnCheck size={22} delay={i * 140} />
                     ) : active ? (
                       <Icon name="timer-sand" size={18} color="onPrimary" />
                     ) : (
@@ -532,14 +569,7 @@ function PermitTimeline({ permit }: { permit: NonNullable<Loaded['permit']> }) {
                     )}
                   </FadeInView>
                 </View>
-                {!last ? (
-                  <View
-                    style={[
-                      styles.stepLine,
-                      { backgroundColor: done ? theme.primary : theme.border },
-                    ]}
-                  />
-                ) : null}
+                {!last ? <StepLine done={done} delay={i * 140 + 200} /> : null}
               </View>
               <View
                 style={[
@@ -583,6 +613,49 @@ function PermitTimeline({ permit }: { permit: NonNullable<Loaded['permit']> }) {
         </ThemedText>
       </View>
     </Card>
+  );
+}
+
+/**
+ * The rail between two permit steps. It fills downward in green when the step above is
+ * done, so a stage that moves live visibly hands over to the next.
+ */
+function StepLine({ done, delay }: { done: boolean; delay: number }) {
+  const theme = useTheme();
+  const reduce = useReducedMotion();
+  const fill = useSharedValue(done && reduce ? 1 : 0);
+  useEffect(() => {
+    fill.set(
+      !done ? 0 : reduce ? 1 : withDelay(delay, withTiming(1, { duration: 320, easing: EASE_OUT })),
+    );
+  }, [done, delay, reduce, fill]);
+  const grow = useAnimatedStyle(() => ({ transform: [{ scaleY: fill.get() }] }));
+  return (
+    <View style={[styles.stepLine, { backgroundColor: theme.border }]}>
+      <Animated.View style={[styles.stepLineFill, { backgroundColor: theme.primary }, grow]} />
+    </View>
+  );
+}
+
+/** A soft ring breathing out from the step in progress: this one is being worked on now. */
+function Halo() {
+  const theme = useTheme();
+  const reduce = useReducedMotion();
+  const pulse = useSharedValue(0);
+  useEffect(() => {
+    if (reduce) return;
+    pulse.set(withRepeat(withTiming(1, { duration: 1600, easing: Easing.out(Easing.ease) }), -1));
+  }, [pulse, reduce]);
+  const ring = useAnimatedStyle(() => ({
+    opacity: 0.45 * (1 - pulse.get()),
+    transform: [{ scale: 1 + 0.5 * pulse.get() }],
+  }));
+  if (reduce) return null;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.halo, { backgroundColor: theme.accentBright }, ring]}
+    />
   );
 }
 
@@ -924,7 +997,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pendingDot: { width: 10, height: 10, borderRadius: 5 },
-  stepLine: { width: 2, flex: 1, minHeight: 16 },
+  stepLine: { width: 3, flex: 1, minHeight: 16, borderRadius: 2, overflow: 'hidden' },
+  stepLineFill: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    transformOrigin: 'top',
+  },
+  halo: { position: 'absolute', top: 0, width: 40, height: 40, borderRadius: 20 },
+  paid: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  paidMark: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   stepBody: { flex: 1, gap: 2, paddingTop: 8, paddingBottom: Spacing.three },
   activeStep: {
     borderWidth: 1,

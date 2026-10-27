@@ -1,6 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import Animated, {
+  Easing,
+  Extrapolation,
+  interpolate,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Card, Icon } from '@/components/ui';
@@ -26,6 +36,9 @@ const PAD_BOTTOM = 10;
 const PAD_SIDE = 8;
 const LABEL_WIDTH = 120;
 const LABEL_HEIGHT = 30;
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedG = Animated.createAnimatedComponent(G);
 
 /** A trail's stored profile, keeping only well-formed points in distance order. */
 export function parseProfile(value: unknown): ProfilePoint[] {
@@ -61,17 +74,30 @@ function shortName(w: Pick<Waypoint, 'kind' | 'name'>) {
   return inner ? inner[1] : w.name.split(',')[0];
 }
 
-/** The climb from jump-off to summit, with the trail's camps and stops along it. */
+/**
+ * The climb from jump-off to summit, with the trail's camps and stops along it. Pass
+ * `drawn` to have the line climb from the jump-off to the summit when it turns true (as
+ * the chart scrolls into view), then the fill and the stops fade in under it.
+ */
 export function ElevationProfile({
   points,
   waypoints,
+  drawn,
 }: {
   points: ProfilePoint[];
   waypoints: Waypoint[];
+  drawn?: boolean;
 }) {
   const theme = useTheme();
   const [width, setWidth] = useState(0);
   const { km: total, gain } = profileStats(points);
+  const reduce = useReducedMotion();
+  const progress = useSharedValue(reduce || drawn === undefined ? 1 : 0);
+  useEffect(() => {
+    if (drawn && !reduce) {
+      progress.set(withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.cubic) }));
+    }
+  }, [drawn, reduce, progress]);
 
   const heights = points.map((p) => p.m);
   const low = Math.min(...heights);
@@ -90,6 +116,23 @@ export function ElevationProfile({
 
   const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.km)} ${y(p.m)}`).join(' ');
   const area = `${line} L${x(total)} ${CHART_HEIGHT} L${x(0)} ${CHART_HEIGHT} Z`;
+  // The line's length on screen, so the dash that draws it is exactly as long.
+  let length = 0;
+  for (let i = 1; i < points.length; i++) {
+    length += Math.hypot(
+      x(points[i].km) - x(points[i - 1].km),
+      y(points[i].m) - y(points[i - 1].m),
+    );
+  }
+  const lineProps = useAnimatedProps(() => ({
+    strokeDashoffset: length * (1 - progress.get()),
+  }));
+  const fadeProps = useAnimatedProps(() => ({
+    opacity: interpolate(progress.get(), [0.6, 1], [0, 1], Extrapolation.CLAMP),
+  }));
+  const labelsFade = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.get(), [0.7, 1], [0, 1], Extrapolation.CLAMP),
+  }));
 
   const stops = waypoints
     .filter((w) => w.km_from_start !== null)
@@ -180,59 +223,67 @@ export function ElevationProfile({
                   <Stop offset="1" stopColor={theme.primary} stopOpacity={0.02} />
                 </LinearGradient>
               </Defs>
-              <Path d={area} fill="url(#elevation-fill)" />
-              <Path
+              <AnimatedPath d={area} fill="url(#elevation-fill)" animatedProps={fadeProps} />
+              <AnimatedPath
                 d={line}
                 fill="none"
                 stroke={theme.primary}
                 strokeWidth={3}
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                strokeDasharray={[length, length]}
+                animatedProps={lineProps}
               />
-              {stops.map((s) =>
-                s.kind === 'summit' ? (
-                  <Circle
-                    key={s.id}
-                    cx={s.cx}
-                    cy={s.cy}
-                    r={5.5}
-                    fill={theme.accentBright}
-                    stroke={theme.card}
-                    strokeWidth={2}
-                  />
-                ) : (
-                  <Circle
-                    key={s.id}
-                    cx={s.cx}
-                    cy={s.cy}
-                    r={MAJOR.has(s.kind) ? 4.5 : 3}
-                    fill={theme.card}
-                    stroke={theme.primary}
-                    strokeWidth={MAJOR.has(s.kind) ? 2.5 : 2}
-                  />
-                ),
-              )}
+              <AnimatedG animatedProps={fadeProps}>
+                {stops.map((s) =>
+                  s.kind === 'summit' ? (
+                    <Circle
+                      key={s.id}
+                      cx={s.cx}
+                      cy={s.cy}
+                      r={5.5}
+                      fill={theme.accentBright}
+                      stroke={theme.card}
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    <Circle
+                      key={s.id}
+                      cx={s.cx}
+                      cy={s.cy}
+                      r={MAJOR.has(s.kind) ? 4.5 : 3}
+                      fill={theme.card}
+                      stroke={theme.primary}
+                      strokeWidth={MAJOR.has(s.kind) ? 2.5 : 2}
+                    />
+                  ),
+                )}
+              </AnimatedG>
             </Svg>
-            {labels.map(({ stop, left, top, align }) => {
-              const summit = stop.kind === 'summit';
-              return (
-                <View key={stop.id} style={[styles.label, { left, top }]} pointerEvents="none">
-                  <ThemedText
-                    type="label"
-                    themeColor={summit ? 'accent' : 'textSecondary'}
-                    numberOfLines={1}
-                    style={{ textAlign: align }}>
-                    {summit ? '▲ Summit' : shortName(stop)}
-                  </ThemedText>
-                  <ThemedText
-                    type="label"
-                    themeColor={summit ? 'accent' : 'primary'}
-                    style={{ textAlign: align }}>
-                    {summit ? `${Math.round(stop.m).toLocaleString('en-PH')} MASL` : meters(stop.m)}
-                  </ThemedText>
-                </View>
-              );
-            })}
+            <Animated.View style={[StyleSheet.absoluteFill, labelsFade]} pointerEvents="none">
+              {labels.map(({ stop, left, top, align }) => {
+                const summit = stop.kind === 'summit';
+                return (
+                  <View key={stop.id} style={[styles.label, { left, top }]} pointerEvents="none">
+                    <ThemedText
+                      type="label"
+                      themeColor={summit ? 'accent' : 'textSecondary'}
+                      numberOfLines={1}
+                      style={{ textAlign: align }}>
+                      {summit ? '▲ Summit' : shortName(stop)}
+                    </ThemedText>
+                    <ThemedText
+                      type="label"
+                      themeColor={summit ? 'accent' : 'primary'}
+                      style={{ textAlign: align }}>
+                      {summit
+                        ? `${Math.round(stop.m).toLocaleString('en-PH')} MASL`
+                        : meters(stop.m)}
+                    </ThemedText>
+                  </View>
+                );
+              })}
+            </Animated.View>
           </>
         ) : null}
       </View>

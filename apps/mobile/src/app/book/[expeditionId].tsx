@@ -16,6 +16,7 @@ import {
   View,
 } from 'react-native';
 
+import { CountUp, haptic } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { DifficultyBadge, masl, place } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
@@ -199,6 +200,7 @@ function BookingForm({ expeditionId, userId }: { expeditionId: string; userId: s
       setProblem(errorMessage(holdError));
       return;
     }
+    haptic.tap();
     router.replace({ pathname: '/booking/[id]', params: { id: booking.id } });
   }
 
@@ -406,9 +408,13 @@ function BookingForm({ expeditionId, userId }: { expeditionId: string; userId: s
                   All fees included
                 </ThemedText>
               </View>
-              <ThemedText type="metric" themeColor="accent">
-                {peso(total)}
-              </ThemedText>
+              <CountUp
+                value={total}
+                format={peso}
+                duration={450}
+                type="metric"
+                themeColor="accent"
+              />
             </View>
           </Card>
 

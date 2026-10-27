@@ -14,13 +14,16 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, {
+  Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AnimatedPressable, haptic, usePressFeedback } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Icon, IconTile, type IconName } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
@@ -58,6 +61,7 @@ export default function ScanScreen() {
   const [organ, setOrgan] = useState<PlantOrgan>('flower');
   const [busy, setBusy] = useState(false);
   const trail = useLoader(userId, () => trailOn(manilaToday()));
+  const shutterPress = usePressFeedback();
 
   async function identify(uri: string, width: number, height: number) {
     if (!userId) return;
@@ -93,6 +97,7 @@ export default function ScanScreen() {
 
   async function shoot() {
     if (!camera.current || !ready || busy) return;
+    haptic.press();
     let picture;
     try {
       picture = await camera.current.takePictureAsync({ quality: 0.85 });
@@ -204,7 +209,11 @@ export default function ScanScreen() {
                 key={mode.organ}
                 accessibilityRole="radio"
                 accessibilityState={{ selected }}
-                onPress={() => setOrgan(mode.organ)}
+                onPress={() => {
+                  if (selected) return;
+                  haptic.select();
+                  setOrgan(mode.organ);
+                }}
                 style={[styles.mode, selected && { backgroundColor: '#FFFFFF' }]}>
                 <ThemedText
                   type="smallStrong"
@@ -219,16 +228,18 @@ export default function ScanScreen() {
 
         <View style={styles.controls}>
           <SideButton icon="image-multiple-outline" label="Gallery" onPress={pick} />
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Take photo"
             disabled={!ready || busy}
             onPress={shoot}
-            style={({ pressed }) => [styles.shutter, pressed && styles.pressed]}>
+            onPressIn={shutterPress.onPressIn}
+            onPressOut={shutterPress.onPressOut}
+            style={[styles.shutter, shutterPress.style]}>
             <View style={styles.shutterInner}>
               <Icon name="leaf" size={30} color="primary" />
             </View>
-          </Pressable>
+          </AnimatedPressable>
           <SideButton icon="book-open-variant" label="My finds" onPress={() => router.back()} />
         </View>
 
@@ -242,9 +253,12 @@ export default function ScanScreen() {
 
       {busy ? (
         <View style={styles.veil}>
-          <ActivityIndicator size="large" color="#FFFFFF" />
+          <Thinking />
           <ThemedText type="headlineSm" style={styles.white}>
             Identifying…
+          </ThemedText>
+          <ThemedText type="small" style={styles.faint}>
+            Comparing your photo with Pl@ntNet&apos;s plant library
           </ThemedText>
         </View>
       ) : null}
@@ -252,17 +266,30 @@ export default function ScanScreen() {
   );
 }
 
-/** Four corner marks and a line sweeping down between them. */
+/**
+ * Four corner marks that breathe in and out, and a line sweeping down between them. Both
+ * stop with Reduce Motion on.
+ */
 function Reticle() {
+  const reduce = useReducedMotion();
   const sweep = useSharedValue(0);
+  const breath = useSharedValue(0);
   useEffect(() => {
+    if (reduce) return;
     sweep.set(withRepeat(withTiming(1, { duration: 2200 }), -1, true));
-  }, [sweep]);
-  const line = useAnimatedStyle(() => ({ transform: [{ translateY: sweep.get() * (FRAME - 4) }] }));
+    breath.set(
+      withRepeat(withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.ease) }), -1, true),
+    );
+  }, [sweep, breath, reduce]);
+  const line = useAnimatedStyle(() => ({
+    opacity: reduce ? 0 : 1,
+    transform: [{ translateY: sweep.get() * (FRAME - 4) }],
+  }));
+  const brackets = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.04 * breath.get() }] }));
 
   const corner = (style: ViewStyle) => <View style={[styles.corner, style]} />;
   return (
-    <View style={styles.frame}>
+    <Animated.View style={[styles.frame, brackets]}>
       {corner({ top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 18 })}
       {corner({
         top: 0,
@@ -286,6 +313,31 @@ function Reticle() {
         borderBottomRightRadius: 18,
       })}
       <Animated.View style={[styles.sweep, line]} />
+    </Animated.View>
+  );
+}
+
+/** A leaf in a ring that pulses while Pl@ntNet looks at the photo. */
+function Thinking() {
+  const reduce = useReducedMotion();
+  const pulse = useSharedValue(0);
+  useEffect(() => {
+    if (reduce) return;
+    pulse.set(
+      withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.ease) }), -1, true),
+    );
+  }, [pulse, reduce]);
+  const ring = useAnimatedStyle(() => ({
+    opacity: 0.35 + 0.4 * pulse.get(),
+    transform: [{ scale: 1 + 0.12 * pulse.get() }],
+  }));
+  if (reduce) return <ActivityIndicator size="large" color="#FFFFFF" />;
+  return (
+    <View style={styles.thinking}>
+      <Animated.View style={[styles.thinkingRing, ring]} />
+      <View style={styles.thinkingLeaf}>
+        <Icon name="leaf" size={30} color="primary" />
+      </View>
     </View>
   );
 }
@@ -414,6 +466,22 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   frame: { width: FRAME, height: FRAME },
+  thinking: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center' },
+  thinkingRing: {
+    position: 'absolute',
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: Colors.primarySoft,
+  },
+  thinkingLeaf: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   corner: { position: 'absolute', width: 40, height: 40, borderColor: '#FFFFFF' },
   sweep: {
     position: 'absolute',

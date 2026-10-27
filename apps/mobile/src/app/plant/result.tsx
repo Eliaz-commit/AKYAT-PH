@@ -3,10 +3,11 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
+import { DrawnCheck, PopIn, PressableScale, haptic } from '@/components/motion';
 import { PlantResult } from '@/components/plant-result';
 import { ThemedText } from '@/components/themed-text';
-import { Button, IconTile } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Button, Icon, IconTile } from '@/components/ui';
+import { Radius, Spacing } from '@/constants/theme';
 import { useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/errors';
@@ -56,6 +57,7 @@ export default function PlantResultScreen() {
     setSaving(true);
     try {
       await saveFind(session.user.id, identification, chosen);
+      haptic.success();
       setSaved(true);
     } catch (error) {
       Alert.alert("Couldn't save", errorMessage(error));
@@ -79,12 +81,21 @@ export default function PlantResultScreen() {
         }
         actions={
           saved ? (
-            <Button
-              label="Saved to My Finds"
-              icon="bookmark-check"
-              variant="outline"
-              onPress={() => router.back()}
-            />
+            <PopIn>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel="Saved to My Finds. Go back to My Finds."
+                onPress={() => router.back()}
+                style={[styles.saved, { backgroundColor: theme.primarySoft }]}>
+                <View style={[styles.savedMark, { backgroundColor: theme.primary }]}>
+                  <DrawnCheck size={22} delay={120} />
+                </View>
+                <ThemedText type="bodyStrong" themeColor="onPrimarySoft" style={styles.flex}>
+                  Saved to My Finds
+                </ThemedText>
+                <Icon name="chevron-right" size={22} color="onPrimarySoft" />
+              </PressableScale>
+            </PopIn>
           ) : (
             <Button label="Save to My Finds" icon="bookmark-outline" busy={saving} onPress={save} />
           )
@@ -111,4 +122,21 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   centerText: { textAlign: 'center' },
+  flex: { flex: 1 },
+  saved: {
+    minHeight: 52,
+    borderRadius: Radius.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three - 4,
+    paddingLeft: 6,
+    paddingRight: Spacing.three,
+  },
+  savedMark: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

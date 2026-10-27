@@ -1,3 +1,4 @@
+import { manilaToday } from '@akyatph/schemas';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
@@ -12,7 +13,7 @@ import { BottomTabInset, MaxContentWidth, Radius, Spacing } from '@/constants/th
 import { must, useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
 import { BOOKING_STATUS } from '@/lib/booking-status';
-import { dateRange, peso, plural } from '@/lib/format';
+import { dateRange, daysBetween, peso, plural } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
@@ -87,6 +88,15 @@ export default function BookingsScreen() {
           renderItem={({ item, index }) => {
             const status = BOOKING_STATUS[item.status];
             const trip = item.expedition;
+            const days = daysBetween(manilaToday(), trip.start_date);
+            const soon =
+              (item.status === 'confirmed' || item.status === 'held') && days >= 0
+                ? days === 0
+                  ? 'Today'
+                  : days === 1
+                    ? 'Tomorrow'
+                    : `In ${days} days`
+                : null;
             return (
               // Rows that render on first load rise in; ones reached by scrolling just appear.
               <EnterItem index={index} animate={index < 8}>
@@ -99,7 +109,10 @@ export default function BookingsScreen() {
                   <Card style={styles.card}>
                     <TrailImage slug={trip.trail.slug} style={styles.thumb} />
                     <View style={styles.cardBody}>
-                      <Badge label={status.label} tone={status.tone} />
+                      <View style={styles.badges}>
+                        <Badge label={status.label} tone={status.tone} />
+                        {soon ? <Badge label={soon} icon="timer-sand" /> : null}
+                      </View>
                       <ThemedText type="headlineSm" themeColor="textHeading" numberOfLines={1}>
                         {trip.trail.name}
                       </ThemedText>
@@ -192,6 +205,7 @@ const styles = StyleSheet.create({
   thumb: { width: 76, height: 76, borderRadius: Radius.md },
   cardBody: { flex: 1, gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   spread: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4 },
   empty: { alignItems: 'center', gap: Spacing.three - 4, paddingVertical: Spacing.four },
 });

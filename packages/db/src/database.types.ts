@@ -1144,6 +1144,39 @@ export type Database = {
           },
         ]
       }
+      saved_trails: {
+        Row: {
+          created_at: string
+          trail_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          trail_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          trail_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_trails_trail_id_fkey"
+            columns: ["trail_id"]
+            isOneToOne: false
+            referencedRelation: "trails"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_trails_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trails: {
         Row: {
           created_at: string

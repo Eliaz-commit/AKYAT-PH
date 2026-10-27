@@ -1,7 +1,7 @@
-import { manilaToday } from '@akyatph/schemas';
+import { manilaToday, toManilaClock } from '@akyatph/schemas';
 import { difficultyBand, difficultyColors } from '@akyatph/ui-tokens';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState, type ReactNode } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -11,9 +11,18 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { EnterItem, Skeleton } from '@/components/motion';
+import { EnterItem, PressableScale, Skeleton, haptic } from '@/components/motion';
 import { NotificationBell } from '@/components/notification-bell';
 import { averageRating } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
@@ -27,7 +36,10 @@ import {
 import { AppHeader, Avatar, Badge, Button, Icon, Notice, type IconName } from '@/components/ui';
 import { BottomTabInset, MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { must, useLoader } from '@/hooks/use-loader';
+import { TrailImage } from '@/components/trail-image';
 import { useTheme } from '@/hooks/use-theme';
+import { BOOKING_STATUS } from '@/lib/booking-status';
+import { daysBetween, dateRange } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
@@ -91,11 +103,53 @@ async function fetchCatalog(): Promise<{ trails: TrailSummary[]; trips: TripSumm
   return { trails, trips };
 }
 
+/** The hiker's soonest trip that's still ahead: held, paid, or checked in. */
+async function fetchNextTrip() {
+  const rows = must(
+    await supabase
+      .from('bookings')
+      .select('id, status, expedition:expeditions(start_date, end_date, trail:trails(name, slug))')
+      .in('status', ['held', 'confirmed', 'checked_in']),
+  );
+  const today = manilaToday();
+  return (
+    (rows ?? [])
+      .filter((b) => b.expedition.end_date >= today)
+      .sort((a, b) => a.expedition.start_date.localeCompare(b.expedition.start_date))[0] ?? null
+  );
+}
+
+/** "Good morning" in Manila time. */
+function greeting() {
+  const hour = toManilaClock(new Date()).getUTCHours();
+  return hour < 4
+    ? 'Good evening'
+    : hour < 12
+      ? 'Good morning'
+      : hour < 18
+        ? 'Good afternoon'
+        : 'Good evening';
+}
+
 export default function DiscoverScreen() {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const { session } = useSession();
+  const userId = session?.user.id ?? null;
   const catalog = useLoader('catalog', fetchCatalog);
+  const next = useLoader(userId, fetchNextTrip);
+  const { reload: reloadNext } = next;
+  useFocusEffect(
+    useCallback(() => {
+      if (userId) reloadNext();
+    }, [userId, reloadNext]),
+  );
+  // Featured cards ease down to 94% as they slide off the snap point, so the one in
+  // front reads as the one in focus.
+  const carouselX = useSharedValue(0);
+  const onCarousel = useAnimatedScrollHandler((e) => {
+    carouselX.set(e.contentOffset.x);
+  });
   const [query, setQuery] = useState('');
   const [band, setBand] = useState<Band | 'all'>('all');
   const [province, setProvince] = useState<string | null>(null);
@@ -125,8 +179,11 @@ export default function DiscoverScreen() {
     setProvince(null);
     setHeight(null);
   };
-  const cardWidth = Math.min(width * 0.8, 320);
+  const cardWidth = Math.min(width * 0.82, 330);
+  const interval = cardWidth + Spacing.three;
   const name = session?.user.user_metadata?.full_name;
+  const firstName = typeof name === 'string' ? name.trim().split(/\s+/)[0] : '';
+  const nextTrip = userId ? next.data : null;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -135,7 +192,13 @@ export default function DiscoverScreen() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           refreshControl={
-            <RefreshControl refreshing={catalog.refreshing} onRefresh={catalog.refresh} />
+            <RefreshControl
+              refreshing={catalog.refreshing}
+              onRefresh={() => {
+                catalog.refresh();
+                if (userId) reloadNext();
+              }}
+            />
           }>
           <AppHeader
             screen="Discover"
@@ -152,12 +215,29 @@ export default function DiscoverScreen() {
             }
           />
 
+          <EnterItem index={0}>
+            <View style={styles.greeting}>
+              <ThemedText type="label" themeColor="accent">
+                {(firstName ? `${greeting()}, ${firstName}` : greeting()).toUpperCase()}
+              </ThemedText>
+              <ThemedText type="display" themeColor="textHeading">
+                Where&apos;s your next summit?
+              </ThemedText>
+            </View>
+          </EnterItem>
+
+          {nextTrip ? (
+            <EnterItem index={1}>
+              <NextTripCard trip={nextTrip} />
+            </EnterItem>
+          ) : null}
+
           <View style={[styles.search, { backgroundColor: theme.surface }]}>
-            <Icon name="image-filter-hdr" size={22} color="primary" />
+            <Icon name="magnify" size={22} color="primary" />
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Where do you want to summit?"
+              placeholder="Search trails or provinces"
               placeholderTextColor={theme.textMuted}
               autoCorrect={false}
               returnKeyType="search"
@@ -269,19 +349,23 @@ export default function DiscoverScreen() {
                 </ThemedText>
               </View>
               {trails.length ? (
-                <ScrollView
+                <Animated.ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   decelerationRate="fast"
-                  snapToInterval={cardWidth + Spacing.three}
+                  snapToInterval={interval}
+                  onScroll={onCarousel}
+                  scrollEventThrottle={16}
                   style={styles.bleed}
                   contentContainerStyle={styles.carousel}>
                   {trails.map((t, i) => (
                     <EnterItem key={t.id} index={i}>
-                      <TrailCard trail={t} width={cardWidth} />
+                      <CarouselItem index={i} interval={interval} scrollX={carouselX}>
+                        <TrailCard trail={t} width={cardWidth} />
+                      </CarouselItem>
                     </EnterItem>
                   ))}
-                </ScrollView>
+                </Animated.ScrollView>
               ) : filtered ? (
                 <View style={styles.empty}>
                   <ThemedText themeColor="textSecondary">
@@ -328,6 +412,85 @@ export default function DiscoverScreen() {
   );
 }
 
+/** A featured card that settles to full size at the snap point and eases down beside it. */
+function CarouselItem({
+  index,
+  interval,
+  scrollX,
+  children,
+}: {
+  index: number;
+  interval: number;
+  scrollX: SharedValue<number>;
+  children: ReactNode;
+}) {
+  const reduce = useReducedMotion();
+  const focus = useAnimatedStyle(() => {
+    if (reduce) return {};
+    const at = index * interval;
+    return {
+      transform: [
+        {
+          scale: interpolate(
+            scrollX.get(),
+            [at - interval, at, at + interval],
+            [0.94, 1, 0.94],
+            Extrapolation.CLAMP,
+          ),
+        },
+      ],
+    };
+  });
+  return <Animated.View style={focus}>{children}</Animated.View>;
+}
+
+/** The hiker's next climb: a photo card counting down the days. */
+function NextTripCard({ trip }: { trip: NonNullable<Awaited<ReturnType<typeof fetchNextTrip>>> }) {
+  const { expedition } = trip;
+  const days = daysBetween(manilaToday(), expedition.start_date);
+  const when = days <= 0 ? 'On the trail now' : days === 1 ? 'Tomorrow' : `In ${days} days`;
+  const status = BOOKING_STATUS[trip.status];
+  return (
+    <PressableScale
+      accessibilityRole="link"
+      accessibilityLabel={`Your next climb, ${expedition.trail.name}, ${when}`}
+      onPress={() => router.push({ pathname: '/booking/[id]', params: { id: trip.id } })}
+      style={styles.nextCard}>
+      <TrailImage slug={expedition.trail.slug} scrim style={StyleSheet.absoluteFill} />
+      <View style={styles.nextBody}>
+        <View style={styles.nextTop}>
+          <View style={styles.nextChip}>
+            <Icon name="timer-sand" size={13} color="onPrimary" />
+            <ThemedText type="label" style={styles.white}>
+              {when.toUpperCase()}
+            </ThemedText>
+          </View>
+          <Badge label={status.label} tone={status.tone} />
+        </View>
+        <View>
+          <ThemedText type="label" style={styles.whiteSoft}>
+            YOUR NEXT CLIMB
+          </ThemedText>
+          <ThemedText type="headline" style={styles.white} numberOfLines={1}>
+            {expedition.trail.name}
+          </ThemedText>
+          <View style={styles.nextFoot}>
+            <ThemedText type="small" style={styles.whiteSoft}>
+              {dateRange(expedition.start_date, expedition.end_date)}
+            </ThemedText>
+            <View style={styles.nextLink}>
+              <ThemedText type="smallStrong" style={styles.white}>
+                Permit & details
+              </ThemedText>
+              <Icon name="arrow-right" size={16} color="onPrimary" />
+            </View>
+          </View>
+        </View>
+      </View>
+    </PressableScale>
+  );
+}
+
 /** A filter pill. Tapping the selected one again clears it where the group allows. */
 function Chip({
   label,
@@ -345,11 +508,19 @@ function Chip({
   const theme = useTheme();
   const tint = selected ? 'onPrimary' : 'textSecondary';
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      onPress={onPress}
-      style={[styles.chip, { backgroundColor: selected ? theme.primary : theme.surfaceLow }]}>
+      onPress={() => {
+        haptic.select();
+        onPress();
+      }}
+      style={[
+        styles.chip,
+        selected
+          ? [styles.chipOn, { backgroundColor: theme.primary }]
+          : { backgroundColor: theme.surfaceLow },
+      ]}>
       {icon ? (
         <Icon name={icon} size={16} color={tint} />
       ) : dot ? (
@@ -358,7 +529,7 @@ function Chip({
       <ThemedText type="smallStrong" themeColor={tint}>
         {label}
       </ThemedText>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -371,6 +542,34 @@ const styles = StyleSheet.create({
     paddingBottom: BottomTabInset + Spacing.four,
   },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },
+  greeting: { gap: 2, marginTop: Spacing.two },
+  white: { color: '#FFFFFF' },
+  whiteSoft: { color: 'rgba(255, 255, 255, 0.85)' },
+  nextCard: {
+    height: 168,
+    borderRadius: Radius.xl,
+    overflow: 'hidden',
+    backgroundColor: '#1B4332',
+    boxShadow: '0 10px 24px -10px rgba(1, 45, 29, 0.55)',
+  },
+  nextBody: { flex: 1, padding: Spacing.three, justifyContent: 'space-between' },
+  nextTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  nextChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(172, 52, 0, 0.92)',
+    borderRadius: Radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  nextFoot: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  nextLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -394,10 +593,11 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   chipDot: { width: 8, height: 8, borderRadius: 4 },
+  chipOn: { boxShadow: '0 4px 10px -4px rgba(1, 45, 29, 0.5)' },
   placeholder: { gap: Spacing.three, marginTop: Spacing.two },
   skeletonHead: { height: 22, width: '55%', borderRadius: Radius.sm },
   skeletonRow: { flexDirection: 'row', gap: Spacing.three, overflow: 'hidden' },
-  skeletonCard: { height: 300 },
+  skeletonCard: { height: 330 },
   skeletonTrip: { height: 150 },
   sectionHead: {
     flexDirection: 'row',
@@ -408,5 +608,5 @@ const styles = StyleSheet.create({
   sectionHeadStack: { gap: 2, marginTop: Spacing.two },
   sectionLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   pulse: { width: 10, height: 10, borderRadius: 5 },
-  carousel: { paddingHorizontal: Spacing.three, gap: Spacing.three, paddingVertical: 4 },
+  carousel: { paddingHorizontal: Spacing.three, gap: Spacing.three, paddingVertical: 8 },
 });

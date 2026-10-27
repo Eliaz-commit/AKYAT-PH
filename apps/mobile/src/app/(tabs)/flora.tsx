@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CountUp, PopIn, PressableScale, Skeleton, haptic } from '@/components/motion';
 import { scientificStyle } from '@/components/plant-result';
 import { ThemedText } from '@/components/themed-text';
 import { AppHeader, Badge, Button, Card, Icon, IconTile } from '@/components/ui';
@@ -175,7 +176,11 @@ export default function FloraScreen() {
                     key={m ?? 'all'}
                     accessibilityRole="radio"
                     accessibilityState={{ selected }}
-                    onPress={() => setMountain(m)}
+                    onPress={() => {
+                      if (selected) return;
+                      haptic.select();
+                      setMountain(m);
+                    }}
                     style={[
                       styles.chip,
                       { backgroundColor: selected ? theme.primary : theme.surfaceLow },
@@ -221,7 +226,13 @@ export default function FloraScreen() {
           ))}
 
           {result.loading ? (
-            <ActivityIndicator style={styles.loading} />
+            <View style={styles.grid}>
+              {[0, 1, 2, 3].map((i) => (
+                <View key={i} style={styles.cell}>
+                  <Skeleton style={styles.skeletonFind} />
+                </View>
+              ))}
+            </View>
           ) : result.error && finds.length === 0 ? (
             <ThemedText themeColor="textSecondary">
               Your finds couldn&apos;t load. Pull down to try again.
@@ -253,9 +264,10 @@ export default function FloraScreen() {
                   </ThemedText>
                 </View>
                 <View style={styles.grid}>
-                  {group.finds.map((find) => (
+                  {group.finds.map((find, i) => (
                     <FindCard
                       key={find.id}
+                      index={i}
                       find={find}
                       photo={urls[find.photo_path]}
                       note={notes[find.scientific_name]}
@@ -271,41 +283,53 @@ export default function FloraScreen() {
   );
 }
 
-function FindCard({ find, photo, note }: { find: Find; photo?: string; note?: FloraNote }) {
+/** A saved find. Finds pop into the grid as they first show, a new one included. */
+function FindCard({
+  index,
+  find,
+  photo,
+  note,
+}: {
+  index: number;
+  find: Find;
+  photo?: string;
+  note?: FloraNote;
+}) {
   const theme = useTheme();
   const name = plantName(
     { scientificName: find.scientific_name, commonName: find.common_name },
     note,
   );
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={name}
-      onPress={() => router.push({ pathname: '/find/[id]', params: { id: find.id } })}
-      style={({ pressed }) => [styles.cell, pressed && styles.pressed]}>
-      <View
-        style={[
-          styles.findCard,
-          Shadow.card,
-          { backgroundColor: theme.card, borderColor: theme.border },
-        ]}>
-        <Image
-          source={photo ? { uri: photo, cacheKey: find.photo_path } : null}
-          style={[styles.findPhoto, { backgroundColor: theme.surfaceLow }]}
-          contentFit="cover"
-          transition={150}
-        />
-        <View style={styles.findBody}>
-          <ThemedText type="headlineSm" themeColor="textHeading" numberOfLines={1}>
-            {name}
-          </ThemedText>
-          <ThemedText type="small" themeColor="success" style={scientificStyle} numberOfLines={1}>
-            {find.scientific_name}
-          </ThemedText>
-          {note?.is_ph_endemic ? <Badge label="PH endemic" tone="warning" /> : null}
+    <PopIn delay={Math.min(index, 6) * 45} style={styles.cell}>
+      <PressableScale
+        accessibilityRole="link"
+        accessibilityLabel={name}
+        onPress={() => router.push({ pathname: '/find/[id]', params: { id: find.id } })}>
+        <View
+          style={[
+            styles.findCard,
+            Shadow.card,
+            { backgroundColor: theme.card, borderColor: theme.border },
+          ]}>
+          <Image
+            source={photo ? { uri: photo, cacheKey: find.photo_path } : null}
+            style={[styles.findPhoto, { backgroundColor: theme.surfaceLow }]}
+            contentFit="cover"
+            transition={150}
+          />
+          <View style={styles.findBody}>
+            <ThemedText type="headlineSm" themeColor="textHeading" numberOfLines={1}>
+              {name}
+            </ThemedText>
+            <ThemedText type="small" themeColor="success" style={scientificStyle} numberOfLines={1}>
+              {find.scientific_name}
+            </ThemedText>
+            {note?.is_ph_endemic ? <Badge label="PH endemic" tone="warning" /> : null}
+          </View>
         </View>
-      </View>
-    </Pressable>
+      </PressableScale>
+    </PopIn>
   );
 }
 
@@ -315,9 +339,12 @@ function Stat({ label, value, accent }: { label: string; value: number; accent?:
       <ThemedText type="label" themeColor="textMuted">
         {label.toUpperCase()}
       </ThemedText>
-      <ThemedText type="metric" themeColor={accent ? 'warmText' : 'textHeading'}>
-        {value}
-      </ThemedText>
+      <CountUp
+        value={value}
+        duration={700}
+        type="metric"
+        themeColor={accent ? 'warmText' : 'textHeading'}
+      />
     </Card>
   );
 }
@@ -400,6 +427,7 @@ const styles = StyleSheet.create({
   pendingAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
   pendingBody: { flex: 1, gap: 2 },
   loading: { marginTop: Spacing.five },
+  skeletonFind: { height: 210 },
   empty: { alignItems: 'center', gap: Spacing.three - 4, paddingVertical: Spacing.four },
   group: { gap: Spacing.two + 4 },
   groupHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
