@@ -46,12 +46,17 @@ async function AdminNav() {
   // Pages 404 for non-admins; the nav just stays empty for them.
   if (!user?.isAdmin) return null;
   const supabase = await createClient();
-  const [{ count }, { count: toPay }] = await Promise.all([
+  const [{ count }, { count: toPay }, { count: reported }] = await Promise.all([
     supabase
       .from("operators")
       .select("id", { count: "exact", head: true })
       .eq("verification_status", "pending"),
     supabase.from("payouts").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    // Posts three reports hid, waiting for an admin.
+    supabase
+      .from("posts")
+      .select("id", { count: "exact", head: true })
+      .like("hidden_reason", "Hidden after reports%"),
   ]);
   return (
     <NavLinks
@@ -61,6 +66,7 @@ async function AdminNav() {
         { href: "/admin/bookings", label: "Bookings", icon: "bookings" },
         { href: "/admin/payouts", label: "Payouts", icon: "payouts", badge: toPay ?? 0 },
         { href: "/admin/reviews", label: "Reviews", icon: "reviews" },
+        { href: "/admin/posts", label: "Community", icon: "community", badge: reported ?? 0 },
         { href: "/admin/audit", label: "Audit log", icon: "audit" },
       ]}
     />

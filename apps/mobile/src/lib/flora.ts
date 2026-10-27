@@ -42,7 +42,7 @@ export type Identification = {
 /** The request never reached the server: no signal. */
 export class OfflineError extends Error {}
 
-function randomName() {
+export function randomName() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -90,7 +90,7 @@ export async function trailOn(date: string): Promise<TrailTag | null> {
   return data[0]?.expedition.trail ?? null;
 }
 
-async function readBytes(uri: string): Promise<ArrayBuffer> {
+export async function readBytes(uri: string): Promise<ArrayBuffer> {
   if (Platform.OS === 'web') return (await fetch(uri)).arrayBuffer();
   const bytes = await new File(uri).bytes();
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;

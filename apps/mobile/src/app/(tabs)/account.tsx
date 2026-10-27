@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { parseProfile, profileStats } from '@/components/elevation-profile';
 import { GoogleButton } from '@/components/google-button';
 import {
   EnterItem,
@@ -27,6 +26,10 @@ import {
 } from '@/components/motion';
 import { NotificationBell } from '@/components/notification-bell';
 import { BadgeShelf, ClimbStats, ProfileCard } from '@/components/profile-parts';
+import { CommunitySettings } from '@/components/community-settings';
+import { OfflinePacks } from '@/components/offline-packs';
+import { PushSetting } from '@/components/push-setting';
+import { SecuritySettings } from '@/components/security-settings';
 import { ThemedText } from '@/components/themed-text';
 import { DifficultyBadge, masl, place } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
@@ -47,10 +50,11 @@ import { useTheme } from '@/hooks/use-theme';
 import { GOOGLE_ENABLED, signInWithGoogle } from '@/lib/auth';
 import { BOOKING_STATUS } from '@/lib/booking-status';
 import { errorMessage } from '@/lib/errors';
-import { badgeProgress } from '@/lib/badges';
+import { badgeProgress, climbTotals } from '@/lib/badges';
 import { daysBetween, formatDate, monthYear, plural, tripLength } from '@/lib/format';
 import { fetchGuideRecords } from '@/lib/guide';
 import { useUnreadNotifications } from '@/lib/notifications';
+import { disablePush } from '@/lib/push';
 import { useSavedTrails } from '@/lib/saved';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -93,7 +97,7 @@ async function fetchProfile(userId: string) {
     supabase
       .from('profiles')
       .select(
-        'full_name, phone, emergency_contact_name, emergency_contact_phone, email_notifications, created_at',
+        'full_name, phone, emergency_contact_name, emergency_contact_phone, email_notifications, created_at, bio, show_climbs',
       )
       .eq('id', userId)
       .maybeSingle()
@@ -102,13 +106,13 @@ async function fetchProfile(userId: string) {
     supabase
       .from('bookings')
       .select(
-        'id, status, seats, expedition:expeditions(title, start_date, end_date, trail:trails(name, slug, mountain, region, masl, difficulty, province, municipality, elevation_profile))',
+        'id, status, seats, expedition:expeditions(title, start_date, end_date, trail:trails(name, slug, mountain, region, masl, difficulty, province, municipality, elevation_profile, photo_path))',
       )
       .order('created_at', { ascending: false })
       .then(must),
     supabase
       .from('saved_trails')
-      .select('trail:trails(id, slug, name, masl, difficulty, province, municipality)')
+      .select('trail:trails(id, slug, name, masl, difficulty, province, municipality, photo_path)')
       .order('created_at', { ascending: false })
       .then(must),
   ]);
@@ -126,20 +130,6 @@ type ProfileFields = {
   emergency_contact_name: string;
   emergency_contact_phone: string;
 };
-
-/** Distance and climbing from jump-off to summit, summed over finished trips. */
-function climbTotals(trips: Trip[]) {
-  let distance = 0;
-  let gain = 0;
-  for (const trip of trips) {
-    const points = parseProfile(trip.expedition.trail.elevation_profile);
-    if (!points.length) continue;
-    const stats = profileStats(points);
-    distance += stats.km;
-    gain += stats.gain;
-  }
-  return { distance, gain };
-}
 
 function Profile({ userId, email }: { userId: string; email: string }) {
   const saved = useSavedTrails();
@@ -196,7 +186,7 @@ function Profile({ userId, email }: { userId: string; email: string }) {
     ? loader.data.saved.filter((t) => saved.ids.has(t.id))
     : loader.data.saved;
   const summits = new Set(completed.map((b) => b.expedition.trail.slug)).size;
-  const totals = climbTotals(completed);
+  const totals = climbTotals(completed.map((b) => b.expedition.trail.elevation_profile));
   const badges = badgeProgress(
     completed.map(({ expedition: e }) => ({
       slug: e.trail.slug,
@@ -381,13 +371,29 @@ function Profile({ userId, email }: { userId: string; email: string }) {
         onChanged={reload}
       />
 
+      <CommunitySettings
+        key={profile?.bio ?? ''}
+        userId={userId}
+        bio={profile?.bio ?? null}
+        showClimbs={profile?.show_climbs ?? false}
+        onChanged={reload}
+      />
+
+      <OfflinePacks />
+
+      <SecuritySettings userId={userId} />
+
       <GuideLink userId={userId} />
 
       <Button
         label="Sign out"
         variant="outline"
         icon="logout"
-        onPress={() => supabase.auth.signOut()}
+        onPress={async () => {
+          // Stop pushes to this phone first: once signed out, the app can't.
+          await disablePush().catch(() => {});
+          await supabase.auth.signOut();
+        }}
       />
       <Button
         label="Delete account"
@@ -406,7 +412,7 @@ function SavedRow({ trail, onUnsave }: { trail: SavedTrail; onUnsave: () => void
       accessibilityLabel={`${trail.name}, ${place(trail)}`}
       onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trail.slug } })}>
       <Card style={styles.savedRow}>
-        <TrailImage slug={trail.slug} style={styles.savedThumb} />
+        <TrailImage slug={trail.slug} photo={trail.photo_path} style={styles.savedThumb} />
         <View style={styles.savedText}>
           <ThemedText type="headlineSm" themeColor="textHeading" numberOfLines={1}>
             {trail.name}
@@ -541,6 +547,7 @@ function NotificationSettings({
           thumbColor={Platform.OS === 'android' ? theme.card : undefined}
         />
       </View>
+      <PushSetting />
       {problem ? (
         <ThemedText type="smallStrong" themeColor="danger" accessibilityLiveRegion="polite">
           {problem}
@@ -567,7 +574,10 @@ function TripLog({ trip }: { trip: Trip }) {
       accessibilityLabel={`${expedition.trail.name}, ${status.label}`}
       onPress={() => router.push({ pathname: '/booking/[id]', params: { id: trip.id } })}>
       <Card style={styles.log}>
-        <TrailImage slug={expedition.trail.slug} style={styles.logPhoto}>
+        <TrailImage
+          slug={expedition.trail.slug}
+          photo={expedition.trail.photo_path}
+          style={styles.logPhoto}>
           <View style={styles.logTop}>
             <View style={styles.darkChip}>
               <Icon name="triangle" size={10} color="onPrimary" />

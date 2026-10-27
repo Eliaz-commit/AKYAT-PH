@@ -140,6 +140,7 @@ export async function saveExpedition(
     pricePhp: formData.get("pricePhp"),
     meetingPoint: formData.get("meetingPoint") ?? undefined,
     meetingAt: formData.get("meetingAt") ?? undefined,
+    returnBy: formData.get("returnBy") ?? undefined,
     inclusions: parseJsonField(formData, "inclusions"),
     itinerary: parseJsonField(formData, "itinerary"),
   });
@@ -161,6 +162,7 @@ export async function saveExpedition(
     meeting_point: v.meetingPoint ?? null,
     // The form's datetime-local value is Manila wall-clock time.
     meeting_at: v.meetingAt ? `${v.meetingAt}:00+08:00` : null,
+    return_by: v.returnBy ? `${v.returnBy}:00+08:00` : null,
     inclusions: v.inclusions,
     itinerary: v.itinerary,
     status: publish ? ("published" as const) : ("draft" as const),
@@ -380,4 +382,22 @@ export async function replyToReview(reviewId: string, reply: string): Promise<Fo
   if (error) return { error: errorMessage(error) };
   refresh();
   return { message: reply.trim() ? "Reply posted." : "Reply removed." };
+}
+
+// ── On the trail ────────────────────────────────────────────────────────────
+
+/** mark_group_returned() checks the group out (or undoes it); staff and the trip's guide may. */
+export async function markGroupReturned(
+  expeditionId: string,
+  returned: boolean,
+): Promise<FormState> {
+  await requireOperator(`/operator/expeditions/${expeditionId}`);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mark_group_returned", {
+    p_expedition: expeditionId,
+    p_returned: returned,
+  });
+  if (error) return { error: errorMessage(error) };
+  refresh();
+  return {};
 }

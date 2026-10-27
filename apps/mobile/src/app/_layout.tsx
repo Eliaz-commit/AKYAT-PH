@@ -80,6 +80,11 @@ export default function RootLayout() {
               <Stack.Screen name="plant/result" options={{ title: '' }} />
               <Stack.Screen name="find/[id]" options={{ title: '' }} />
               <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+              <Stack.Screen name="post/new" options={{ title: 'New summit log' }} />
+              <Stack.Screen name="post/[id]" options={{ title: 'Summit log' }} />
+              <Stack.Screen name="hiker/[id]" options={{ title: '' }} />
+              <Stack.Screen name="group/[id]" options={{ title: '' }} />
+              <Stack.Screen name="group/edit" options={{ title: 'Hiking club' }} />
               <Stack.Screen name="guide-trips" options={{ title: 'Guide trips' }} />
               <Stack.Screen name="guide/[id]" options={{ title: '' }} />
               <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />

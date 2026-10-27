@@ -1,5 +1,6 @@
 import type { BookingStatus, ClearanceStatus, PermitStage } from '@akyatph/schemas';
 
+import { UserFacingError } from './errors';
 import { supabase } from './supabase';
 
 // Guides link their account with a code from their operator (claim_guide_code()), then
@@ -92,4 +93,20 @@ export function groupByBooking(hikers: ManifestHiker[]) {
     else groups.set(h.booking_id, { booking: h, hikers: [h] });
   }
   return [...groups.values()];
+}
+
+/** Where a trip stands on the trail: when it's due back, and whether the group is out. */
+export async function fetchReturnStatus(expeditionId: string) {
+  const { data, error } = await supabase.rpc('trip_return_status', { p_expedition: expeditionId });
+  if (error) throw error;
+  return data[0] ?? null;
+}
+
+/** Checks the group out once everyone is back (or undoes it). */
+export async function markGroupReturned(expeditionId: string, returned = true) {
+  const { error } = await supabase.rpc('mark_group_returned', {
+    p_expedition: expeditionId,
+    p_returned: returned,
+  });
+  if (error) throw new UserFacingError(error.message || "That didn't save. Try again.");
 }

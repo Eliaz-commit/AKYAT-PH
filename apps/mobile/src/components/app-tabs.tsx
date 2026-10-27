@@ -19,6 +19,11 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Icon sf="mountain.2" md="landscape" />
       </NativeTabs.Trigger>
 
+      <NativeTabs.Trigger name="community">
+        <NativeTabs.Trigger.Label>Community</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="person.3" md="groups" />
+      </NativeTabs.Trigger>
+
       <NativeTabs.Trigger name="flora">
         <NativeTabs.Trigger.Label>Flora</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="leaf" md="eco" />

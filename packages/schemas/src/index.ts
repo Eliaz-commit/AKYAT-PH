@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MAX_PARTY_SIZE, TRAIL_STATUSES, WAYPOINT_KINDS } from "./constants";
 
 export * from "./constants";
+export * from "./badges";
 export * from "./dates";
 
 // Philippine mobile numbers: 09XXXXXXXXX or +639XXXXXXXXX.
@@ -112,6 +113,12 @@ export const expeditionInputSchema = z
     meetingPoint: optionalText(200),
     // datetime-local value, read as Manila time.
     meetingAt: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+      .optional()
+      .or(z.literal("").transform(() => undefined)),
+    // When the group should be back down, also Manila time. Empty: 8:00 PM on the last day.
+    returnBy: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
       .optional()

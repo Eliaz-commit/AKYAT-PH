@@ -8,6 +8,7 @@ import { getOperatorContext } from "@/lib/operator";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
 import { EmailToggle } from "../notifications/notification-controls";
+import { Climbs } from "./climbs";
 import { DeleteAccount } from "./delete-account";
 import { ProfileForm } from "./profile-form";
 import { SecurityForms } from "./security-forms";
@@ -122,6 +123,8 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
           </li>
         ))}
       </ul>
+
+      <Climbs />
 
       <section className="rounded-card border border-line bg-surface-elevated p-6">
         <h2 className="text-xl font-semibold">Your details</h2>

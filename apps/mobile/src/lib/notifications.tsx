@@ -100,6 +100,12 @@ export function appRouteFor(link: string | null): Href | null {
   if (booking) return { pathname: '/booking/[id]', params: { id: booking[1] } };
   const trail = path.match(/^\/trails\/([a-z0-9-]+)$/i);
   if (trail) return { pathname: '/trail/[slug]', params: { slug: trail[1] } };
+  const hiker = path.match(new RegExp(`^/hikers/(${UUID})$`, 'i'));
+  if (hiker) return { pathname: '/hiker/[id]', params: { id: hiker[1] } };
+  const post = path.match(new RegExp(`^/community/posts/(${UUID})$`, 'i'));
+  if (post) return { pathname: '/post/[id]', params: { id: post[1] } };
+  const group = path.match(new RegExp(`^/groups/(${UUID})$`, 'i'));
+  if (group) return { pathname: '/group/[id]', params: { id: group[1] } };
   if (path === '/bookings') return '/bookings';
   if (path === '/account') return '/account';
   if (path === '/notifications') return '/notifications';

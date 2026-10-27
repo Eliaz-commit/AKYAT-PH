@@ -10,6 +10,7 @@ import {
   Contact,
   Footprints,
   LayoutGrid,
+  MessagesSquare,
   Mountain,
   ScrollText,
   Settings,
@@ -36,6 +37,7 @@ const ICONS = {
   reviews: Star,
   analytics: ChartColumn,
   payouts: Wallet,
+  community: MessagesSquare,
 } satisfies Record<string, LucideIcon>;
 
 export type NavItem = {

@@ -1,6 +1,6 @@
 import { manilaToday } from '@akyatph/schemas';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,6 +14,7 @@ import { must, useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
 import { BOOKING_STATUS } from '@/lib/booking-status';
 import { dateRange, daysBetween, peso, plural } from '@/lib/format';
+import { packBookedTrails } from '@/lib/offline';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
@@ -23,7 +24,7 @@ async function fetchBookings() {
     await supabase
       .from('bookings')
       .select(
-        'id, reference, status, seats, total_php, expedition:expeditions(title, start_date, end_date, trail:trails(name, slug))',
+        'id, reference, status, seats, total_php, expedition:expeditions(title, start_date, end_date, trail:trails(name, slug, photo_path))',
       )
       .order('created_at', { ascending: false }),
   );
@@ -34,6 +35,23 @@ export default function BookingsScreen() {
   const { session, loading: sessionLoading } = useSession();
   const userId = session?.user.id ?? null;
   const bookings = useLoader(userId, fetchBookings);
+
+  // Keep trails of the next two weeks' trips on the phone, for the trail without signal.
+  const list = bookings.data;
+  useEffect(() => {
+    if (!list) return;
+    const today = manilaToday();
+    void packBookedTrails(
+      list
+        .filter(
+          (b) =>
+            (b.status === 'confirmed' || b.status === 'checked_in' || b.status === 'held') &&
+            b.expedition.end_date >= today &&
+            daysBetween(today, b.expedition.start_date) <= 14,
+        )
+        .map((b) => b.expedition.trail.slug),
+    );
+  }, [list]);
 
   // Come back from a booking to an up-to-date list.
   const { reload } = bookings;
@@ -107,7 +125,11 @@ export default function BookingsScreen() {
                     router.push({ pathname: '/booking/[id]', params: { id: item.id } })
                   }>
                   <Card style={styles.card}>
-                    <TrailImage slug={trip.trail.slug} style={styles.thumb} />
+                    <TrailImage
+                      slug={trip.trail.slug}
+                      photo={trip.trail.photo_path}
+                      style={styles.thumb}
+                    />
                     <View style={styles.cardBody}>
                       <View style={styles.badges}>
                         <Badge label={status.label} tone={status.tone} />

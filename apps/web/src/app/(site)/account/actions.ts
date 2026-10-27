@@ -52,7 +52,7 @@ const DELETE_WORD = "DELETE";
 
 /**
  * Deletes the signed-in account. delete_my_account() checks what blocks it and erases the
- * data; storage files can't be deleted from SQL, so the plant photos go first, through the
+ * data; storage files can't be deleted from SQL, so the plant and post photos go first, through the
  * Storage API (the owner may delete their own folder).
  */
 export async function deleteAccount(
@@ -72,8 +72,11 @@ export async function deleteAccount(
   const { data: blockers } = await supabase.rpc("account_deletion_blockers");
   if (blockers?.length) return { error: errorMessage({ hint: hintFor(blockers[0].reason) }) };
 
-  if (!(await removePlantPhotos(supabase, user.id))) {
+  if (!(await removeFolder(supabase, "plant-photos", user.id))) {
     return { error: "Your plant photos couldn't be deleted, so nothing was. Try again." };
+  }
+  if (!(await removeFolder(supabase, "post-photos", user.id))) {
+    return { error: "Your post photos couldn't be deleted, so nothing was. Try again." };
   }
   const { error } = await supabase.rpc("delete_my_account");
   if (error) return { error: errorMessage(error) };
@@ -89,9 +92,13 @@ function hintFor(reason: string): string {
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-/** Empties plant-photos/<user id>/. False if a file couldn't be deleted. */
-async function removePlantPhotos(supabase: Supabase, userId: string): Promise<boolean> {
-  const bucket = supabase.storage.from("plant-photos");
+/** Empties <bucket>/<user id>/. False if a file couldn't be deleted. */
+async function removeFolder(
+  supabase: Supabase,
+  bucketId: string,
+  userId: string,
+): Promise<boolean> {
+  const bucket = supabase.storage.from(bucketId);
   // A page at a time; files that refuse to go stop the loop instead of spinning on it.
   for (let page = 0; page < 20; page++) {
     const { data: files, error } = await bucket.list(userId, { limit: 100 });

@@ -150,11 +150,39 @@ The function only accepts the key its runtime holds as `SUPABASE_SERVICE_ROLE_KE
 
 ### Saved trails and badges
 
-Hikers save trails with the heart on Discover and on trail pages, and find them on Profile under **Saved** (`saved_trails`, readable and writable only by their owner). Profile also adds up their finished trips: summits, kilometers and meters climbed (from each trail's elevation profile, jump-off to summit), and summit badges such as Cloud Chaser and Cordillera 3. Badges are worked out in the app from completed bookings (`apps/mobile/src/lib/badges.ts`), so nothing about them is stored.
+Hikers save trails with the heart on Discover and trail pages in the app, or **Save trail** on the website, and find them on Profile under **Saved** and on the account page (`saved_trails`, readable and writable only by their owner). Both also add up finished trips: summits, kilometers and meters climbed (from each trail's elevation profile, jump-off to summit), and summit badges such as Cloud Chaser and Cordillera 3. The badge rules live in `packages/schemas/src/badges.ts` and are worked out from completed bookings, so nothing about them is stored. Discover's **Picked for you** suggests trails from what the hiker climbed and saved (`apps/mobile/src/lib/recommend.ts`).
+
+### Community
+
+The app's Community tab has the trail feed, Following, and hiking groups (migration `20261027000200_community.sql`).
+
+- **Posts** are summit logs with up to four photos in the public `post-photos` bucket (shrunk on the phone, with EXIF and GPS removed). A post from the hiker's own completed booking shows as a verified summit. Anyone can read the feed; signed-in hikers post, like, and comment.
+- **Privacy:** other hikers see a first name and last initial, a short bio, and follower counts. Summits, badges, and totals show on a public profile only when the hiker turns on **Show my climbs**. Phones, emails, and bookings never show.
+- **Safety:** hikers report posts and block other hikers. A blocked hiker can't follow or comment, and the blocker stops seeing them. Admins review reports at `/admin/posts`, where they hide posts and verify or hide clubs; three reports hide a post until an admin looks at it.
+- **Groups:** any hiker starts a club, open to all or by request. Owners and admins accept requests and pin upcoming departures, and the group page counts how many members booked each one (never who). If a club's last owner deletes their account, the longest-standing member takes over.
+- Followers, comments, and group requests notify in the app (and by push), not by email.
+
+### Push notifications
+
+Every notification is also pushed to the phones its recipient turned on under **Profile → Notifications on this phone** (`push_tokens`, migration `20261027000300_push_notifications.sql`). pg_cron calls the `send-push-notifications` Edge Function each minute while a push waits; it sends through Expo's push service and forgets phones Expo says are gone. A push opens its screen when tapped.
+
+To turn pushes on for the hosted dev project:
+
+1. Give the app an Expo project ID once, signed in to Expo (it writes `extra.eas.projectId` into `apps/mobile/app.json`): `pnpm --filter @akyatph/mobile exec eas init`. Then restart Expo. In Expo Go, pushes reach iPhones; Android needs a build of the app.
+2. The function is deployed. Store its URL in Vault once: `node --env-file-if-exists=.env.local scripts/db-vault-push-url.mjs` (or run `select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/send-push-notifications', 'notification_pushes_url');` in the SQL editor).
+3. Only if the Expo project turns on enhanced push security: `pnpm exec supabase secrets set EXPO_ACCESS_TOKEN=<token>`.
+
+### Offline trail packs
+
+**Save for offline** on a trail's page keeps its stops, elevation profile, upcoming trips with itineraries and meeting points, and reviews on the phone; with no signal, the page opens from that copy. Trails of trips booked in the next two weeks are saved automatically when Bookings opens. Packs hold public trail data only, never booking or hiker details. Profile lists them under **Offline trails**.
+
+### Trip check-in alerts
+
+Guides and staff check groups in at the jump-off, and now check the group out when everyone is back (the guide's trip screen in the app, or the trip page on the operator dashboard). Operators set **Back down by** on the trip form; without it, a trip is due back at 8:00 PM Manila on its last day. Two hours past that with a group checked in but not out, pg_cron (every 10 minutes, `alert_overdue_trips()`) alerts the operator's team, the trip's guide, and AkyatPH admins once, in the app, by email, and by push. Hikers' emergency contacts aren't AkyatPH users and aren't alerted.
 
 ### Deleting an account
 
-Hikers delete their own account from the account page on the website or from Profile in the app (`delete_my_account()`). It erases the profile, reviews, saved trails, plant finds and their photos, notifications, and team memberships, and the hiker details (names, birthdates, contacts, clearances) on their bookings. The bookings and payments stay, without a booker, for the operator's accounts. A paid trip that hasn't finished blocks it (cancel it first), and so does being an operator's only owner; `account_deletion_blockers()` lists what's in the way. Unpaid holds are cancelled. The apps delete the plant photos through the Storage API first, since SQL can't delete storage files; the deleted hikers' medical certificates no longer have a participant, so the daily medical file purge removes them.
+Hikers delete their own account from the account page on the website or from Profile in the app (`delete_my_account()`). It erases the profile, reviews, saved trails, posts and their photos, comments, follows, group memberships, phones registered for push, plant finds and their photos, notifications, and team memberships, and the hiker details (names, birthdates, contacts, clearances) on their bookings. The bookings and payments stay, without a booker, for the operator's accounts. A paid trip that hasn't finished blocks it (cancel it first), and so does being an operator's only owner; `account_deletion_blockers()` lists what's in the way. Unpaid holds are cancelled. The apps delete the plant and post photos through the Storage API first, since SQL can't delete storage files; the deleted hikers' medical certificates no longer have a participant, so the daily medical file purge removes them.
 
 ### Analytics and payouts
 

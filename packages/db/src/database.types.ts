@@ -101,6 +101,39 @@ export type Database = {
           },
         ]
       }
+      blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        Insert: {
+          blocked_id: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blocks_blocked_id_fkey"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blocks_blocker_id_fkey"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           booker_id: string | null
@@ -236,8 +269,12 @@ export type Database = {
           meeting_point: string | null
           min_participants: number
           operator_id: string
+          overdue_alerted_at: string | null
           price_php: number
           published_at: string | null
+          return_by: string | null
+          returned_at: string | null
+          returned_by: string | null
           seats_taken: number
           start_date: string
           status: Database["public"]["Enums"]["expedition_status"]
@@ -256,8 +293,12 @@ export type Database = {
           meeting_point?: string | null
           min_participants?: number
           operator_id: string
+          overdue_alerted_at?: string | null
           price_php: number
           published_at?: string | null
+          return_by?: string | null
+          returned_at?: string | null
+          returned_by?: string | null
           seats_taken?: number
           start_date: string
           status?: Database["public"]["Enums"]["expedition_status"]
@@ -276,8 +317,12 @@ export type Database = {
           meeting_point?: string | null
           min_participants?: number
           operator_id?: string
+          overdue_alerted_at?: string | null
           price_php?: number
           published_at?: string | null
+          return_by?: string | null
+          returned_at?: string | null
+          returned_by?: string | null
           seats_taken?: number
           start_date?: string
           status?: Database["public"]["Enums"]["expedition_status"]
@@ -291,6 +336,13 @@ export type Database = {
             columns: ["operator_id"]
             isOneToOne: false
             referencedRelation: "operators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expeditions_returned_by_fkey"
+            columns: ["returned_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -343,6 +395,174 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      follows: {
+        Row: {
+          created_at: string
+          followee_id: string
+          follower_id: string
+        }
+        Insert: {
+          created_at?: string
+          followee_id: string
+          follower_id?: string
+        }
+        Update: {
+          created_at?: string
+          followee_id?: string
+          follower_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "follows_followee_id_fkey"
+            columns: ["followee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "follows_follower_id_fkey"
+            columns: ["follower_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_members: {
+        Row: {
+          created_at: string
+          group_id: string
+          role: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          group_id: string
+          role?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          role?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_members_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_trips: {
+        Row: {
+          created_at: string
+          expedition_id: string
+          group_id: string
+          pinned_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          expedition_id: string
+          group_id: string
+          pinned_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          expedition_id?: string
+          group_id?: string
+          pinned_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_trips_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: false
+            referencedRelation: "expeditions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_trips_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_trips_pinned_by_fkey"
+            columns: ["pinned_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      groups: {
+        Row: {
+          about: string | null
+          created_at: string
+          created_by: string | null
+          hidden_at: string | null
+          hidden_reason: string | null
+          home_region: string | null
+          id: string
+          is_verified: boolean
+          join_policy: string
+          member_count: number
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          about?: string | null
+          created_at?: string
+          created_by?: string | null
+          hidden_at?: string | null
+          hidden_reason?: string | null
+          home_region?: string | null
+          id?: string
+          is_verified?: boolean
+          join_policy?: string
+          member_count?: number
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          about?: string | null
+          created_at?: string
+          created_by?: string | null
+          hidden_at?: string | null
+          hidden_reason?: string | null
+          home_region?: string | null
+          id?: string
+          is_verified?: boolean
+          join_policy?: string
+          member_count?: number
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "groups_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       guides: {
         Row: {
@@ -410,6 +630,8 @@ export type Database = {
           id: string
           kind: string
           link: string | null
+          push_status: string
+          pushed_at: string | null
           read_at: string | null
           title: string
           user_id: string
@@ -422,6 +644,8 @@ export type Database = {
           id?: string
           kind: string
           link?: string | null
+          push_status?: string
+          pushed_at?: string | null
           read_at?: string | null
           title: string
           user_id: string
@@ -434,6 +658,8 @@ export type Database = {
           id?: string
           kind?: string
           link?: string | null
+          push_status?: string
+          pushed_at?: string | null
           read_at?: string | null
           title?: string
           user_id?: string
@@ -1008,8 +1234,209 @@ export type Database = {
           },
         ]
       }
+      post_comments: {
+        Row: {
+          author_id: string
+          author_name: string
+          body: string
+          created_at: string
+          hidden_at: string | null
+          hidden_reason: string | null
+          id: string
+          post_id: string
+        }
+        Insert: {
+          author_id?: string
+          author_name?: string
+          body: string
+          created_at?: string
+          hidden_at?: string | null
+          hidden_reason?: string | null
+          id?: string
+          post_id: string
+        }
+        Update: {
+          author_id?: string
+          author_name?: string
+          body?: string
+          created_at?: string
+          hidden_at?: string | null
+          hidden_reason?: string | null
+          id?: string
+          post_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_comments_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      post_likes: {
+        Row: {
+          created_at: string
+          post_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          post_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_likes_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      post_reports: {
+        Row: {
+          created_at: string
+          post_id: string
+          reason: string
+          reporter_id: string
+        }
+        Insert: {
+          created_at?: string
+          post_id: string
+          reason: string
+          reporter_id: string
+        }
+        Update: {
+          created_at?: string
+          post_id?: string
+          reason?: string
+          reporter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_reports_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      posts: {
+        Row: {
+          author_id: string
+          author_name: string
+          body: string
+          booking_id: string | null
+          comment_count: number
+          created_at: string
+          group_id: string | null
+          hidden_at: string | null
+          hidden_reason: string | null
+          id: string
+          like_count: number
+          photo_paths: string[]
+          summited_on: string | null
+          trail_id: string | null
+          verified: boolean
+        }
+        Insert: {
+          author_id?: string
+          author_name?: string
+          body: string
+          booking_id?: string | null
+          comment_count?: number
+          created_at?: string
+          group_id?: string | null
+          hidden_at?: string | null
+          hidden_reason?: string | null
+          id?: string
+          like_count?: number
+          photo_paths?: string[]
+          summited_on?: string | null
+          trail_id?: string | null
+          verified?: boolean
+        }
+        Update: {
+          author_id?: string
+          author_name?: string
+          body?: string
+          booking_id?: string | null
+          comment_count?: number
+          created_at?: string
+          group_id?: string | null
+          hidden_at?: string | null
+          hidden_reason?: string | null
+          id?: string
+          like_count?: number
+          photo_paths?: string[]
+          summited_on?: string | null
+          trail_id?: string | null
+          verified?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "posts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_trail_id_fkey"
+            columns: ["trail_id"]
+            isOneToOne: false
+            referencedRelation: "trails"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
+          bio: string | null
           created_at: string
           email_notifications: boolean
           emergency_contact_name: string | null
@@ -1018,9 +1445,11 @@ export type Database = {
           id: string
           is_admin: boolean
           phone: string | null
+          show_climbs: boolean
           updated_at: string
         }
         Insert: {
+          bio?: string | null
           created_at?: string
           email_notifications?: boolean
           emergency_contact_name?: string | null
@@ -1029,9 +1458,11 @@ export type Database = {
           id: string
           is_admin?: boolean
           phone?: string | null
+          show_climbs?: boolean
           updated_at?: string
         }
         Update: {
+          bio?: string | null
           created_at?: string
           email_notifications?: boolean
           emergency_contact_name?: string | null
@@ -1040,9 +1471,42 @@ export type Database = {
           id?: string
           is_admin?: boolean
           phone?: string | null
+          show_climbs?: boolean
           updated_at?: string
         }
         Relationships: []
+      }
+      push_tokens: {
+        Row: {
+          created_at: string
+          platform: string
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          platform: string
+          token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          platform?: string
+          token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reviews: {
         Row: {
@@ -1391,6 +1855,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      alert_overdue_trips: { Args: never; Returns: number }
       can_manage_booking: { Args: { p_booking_id: string }; Returns: boolean }
       can_manage_expedition: {
         Args: { p_expedition_id: string }
@@ -1442,8 +1907,12 @@ export type Database = {
           meeting_point: string | null
           min_participants: number
           operator_id: string
+          overdue_alerted_at: string | null
           price_php: number
           published_at: string | null
+          return_by: string | null
+          returned_at: string | null
+          returned_by: string | null
           seats_taken: number
           start_date: string
           status: Database["public"]["Enums"]["expedition_status"]
@@ -1502,6 +1971,16 @@ export type Database = {
           title: string
         }[]
       }
+      claim_notification_pushes: {
+        Args: { p_limit?: number }
+        Returns: {
+          body: string
+          id: string
+          link: string
+          title: string
+          tokens: string[]
+        }[]
+      }
       claim_plant_identification: { Args: never; Returns: boolean }
       clear_purged_medical_paths: { Args: never; Returns: number }
       complete_finished_expeditions: { Args: never; Returns: number }
@@ -1535,6 +2014,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      create_group: {
+        Args: {
+          p_about?: string
+          p_home_region?: string
+          p_join_policy?: string
+          p_name: string
+        }
+        Returns: string
       }
       create_guide_code: {
         Args: { p_guide_id: string }
@@ -1584,12 +2072,22 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      delete_group: { Args: { p_group: string }; Returns: undefined }
       delete_my_account: { Args: never; Returns: undefined }
       expire_holds: { Args: never; Returns: number }
       finish_notification_emails: {
         Args: { p_failed?: string[]; p_sent: string[]; p_skipped?: string[] }
         Returns: undefined
       }
+      finish_notification_pushes: {
+        Args: {
+          p_dead_tokens?: string[]
+          p_failed?: string[]
+          p_sent: string[]
+        }
+        Returns: undefined
+      }
+      group_detail: { Args: { p_group: string }; Returns: Json }
       guide_manifest: {
         Args: { p_expedition_id: string }
         Returns: {
@@ -1661,14 +2159,54 @@ export type Database = {
         }
       }
       is_admin: { Args: never; Returns: boolean }
+      is_blocked_by: { Args: { p_user: string }; Returns: boolean }
+      is_group_member: {
+        Args: { p_group: string; p_managers_only?: boolean }
+        Returns: boolean
+      }
       is_operator_member: { Args: { p_operator_id: string }; Returns: boolean }
       is_operator_owner: { Args: { p_operator_id: string }; Returns: boolean }
       is_trip_guide: { Args: { p_expedition_id: string }; Returns: boolean }
+      join_group: { Args: { p_group: string }; Returns: string }
+      leave_group: { Args: { p_group: string }; Returns: undefined }
       list_expired_medical_files: {
         Args: { p_limit?: number }
         Returns: string[]
       }
       manila_today: { Args: never; Returns: string }
+      mark_group_returned: {
+        Args: { p_expedition: string; p_returned?: boolean }
+        Returns: {
+          capacity: number
+          created_at: string
+          end_date: string
+          id: string
+          inclusions: string[]
+          itinerary: Json
+          meeting_at: string | null
+          meeting_point: string | null
+          min_participants: number
+          operator_id: string
+          overdue_alerted_at: string | null
+          price_php: number
+          published_at: string | null
+          return_by: string | null
+          returned_at: string | null
+          returned_by: string | null
+          seats_taken: number
+          start_date: string
+          status: Database["public"]["Enums"]["expedition_status"]
+          title: string
+          trail_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "expeditions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       mark_notifications_read: { Args: { p_ids?: string[] }; Returns: number }
       mark_payout_paid: {
         Args: { p_payout_id: string; p_reference: string }
@@ -1725,6 +2263,23 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      moderate_comment: {
+        Args: { p_comment: string; p_hide: boolean; p_reason?: string }
+        Returns: undefined
+      }
+      moderate_group: {
+        Args: {
+          p_group: string
+          p_hide: boolean
+          p_reason?: string
+          p_verified: boolean
+        }
+        Returns: undefined
+      }
+      moderate_post: {
+        Args: { p_hide: boolean; p_post: string; p_reason?: string }
+        Returns: undefined
+      }
       moderate_review: {
         Args: { p_hide: boolean; p_reason?: string; p_review_id: string }
         Returns: {
@@ -1765,6 +2320,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      notify_in_app: {
+        Args: {
+          p_body: string
+          p_kind: string
+          p_link: string
+          p_title: string
+          p_user: string
+        }
+        Returns: undefined
+      }
       notify_operator: {
         Args: {
           p_body: string
@@ -1772,6 +2337,15 @@ export type Database = {
           p_link: string
           p_operator: string
           p_owners_only?: boolean
+          p_title: string
+        }
+        Returns: undefined
+      }
+      notify_trip_watchers: {
+        Args: {
+          p_body: string
+          p_expedition: string
+          p_kind: string
           p_title: string
         }
         Returns: undefined
@@ -1819,6 +2393,10 @@ export type Database = {
         Args: { p_name: string }
         Returns: Record<string, unknown>
       }
+      pin_group_trip: {
+        Args: { p_expedition: string; p_group: string; p_pin?: boolean }
+        Returns: undefined
+      }
       preview_operator_invite: {
         Args: { p_token: string }
         Returns: {
@@ -1828,6 +2406,11 @@ export type Database = {
           role: Database["public"]["Enums"]["operator_member_role"]
           status: string
         }[]
+      }
+      public_profile: { Args: { p_user: string }; Returns: Json }
+      register_push_token: {
+        Args: { p_platform: string; p_token: string }
+        Returns: undefined
       }
       remove_operator_member: {
         Args: { p_operator_id: string; p_user_id: string }
@@ -1860,8 +2443,13 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      report_post: {
+        Args: { p_post: string; p_reason: string }
+        Returns: undefined
+      }
       request_medical_purge: { Args: never; Returns: number }
       request_notification_emails: { Args: never; Returns: number }
+      request_notification_pushes: { Args: never; Returns: number }
       review_author_name: { Args: { p_full_name: string }; Returns: string }
       review_clearance: {
         Args: {
@@ -1887,6 +2475,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      review_group_request: {
+        Args: { p_approve: boolean; p_group: string; p_user: string }
+        Returns: undefined
       }
       revoke_guide_access: { Args: { p_guide_id: string }; Returns: undefined }
       revoke_operator_invite: {
@@ -1963,6 +2555,30 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      trip_return_deadline: {
+        Args: { p_end_date: string; p_return_by: string }
+        Returns: string
+      }
+      trip_return_status: {
+        Args: { p_expedition: string }
+        Returns: {
+          checked_in: number
+          overdue_alerted_at: string
+          return_deadline: string
+          returned_at: string
+        }[]
+      }
+      unregister_push_token: { Args: { p_token: string }; Returns: undefined }
+      update_group: {
+        Args: {
+          p_about: string
+          p_group: string
+          p_home_region: string
+          p_join_policy: string
+          p_name: string
+        }
+        Returns: undefined
       }
       verify_operator: {
         Args: {

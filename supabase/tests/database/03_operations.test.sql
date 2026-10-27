@@ -63,8 +63,10 @@ select is_empty(
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.prosecdef
        and has_function_privilege('anon', p.oid, 'execute')
-       and p.proname not in ('is_admin', 'is_operator_member', 'operator_is_verified', 'has_booking_on')$$,
-  'anon: can call no security-definer function beyond the public-catalog policy helpers'
+       and p.proname not in ('is_admin', 'is_operator_member', 'operator_is_verified', 'has_booking_on',
+                             -- The community is public: its policy helpers and read-only views.
+                             'is_blocked_by', 'is_group_member', 'public_profile', 'group_detail')$$,
+  'anon: can call no security-definer function beyond the public policy helpers and community reads'
 );
 select ok(not has_function_privilege('authenticated', 'public.parse_medical_path(text)', 'execute'),
   'authenticated: cannot call parse_medical_path');

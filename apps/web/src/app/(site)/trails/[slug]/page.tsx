@@ -5,6 +5,7 @@ import { HeartPulse, MapPin, TriangleAlert } from "lucide-react";
 import { manilaToday } from "@akyatph/schemas";
 import { DifficultyBadge } from "@/components/difficulty-badge";
 import { ElevationProfile, parseProfile, profileStats } from "@/components/elevation-profile";
+import { SaveTrailButton } from "@/components/save-trail-button";
 import { RatingSummary, Stars, averageRating } from "@/components/stars";
 import { TrailPhoto } from "@/components/trail-photo";
 import { formatDate, place } from "@/lib/format";
@@ -162,6 +163,9 @@ async function Trail({ params }: Pick<PageProps<"/trails/[slug]">, "params">) {
               <MapPin className="size-4" aria-hidden />
               {place(trail)} · {trail.masl.toLocaleString("en-PH")} MASL
             </p>
+            <div className="mt-4">
+              <SaveTrailButton trailId={trail.id} trailName={trail.name} slug={trail.slug} />
+            </div>
           </div>
         </div>
       </TrailPhoto>

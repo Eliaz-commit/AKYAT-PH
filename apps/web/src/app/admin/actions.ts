@@ -248,3 +248,43 @@ export async function setCommission(
   refresh();
   return { message: "Saved. It applies to trips that end from now on." };
 }
+
+// ── Community ───────────────────────────────────────────────────────────────
+
+/** moderate_post() hides a post with a reason, or shows it again; both are logged. */
+export async function moderatePost(
+  postId: string,
+  hide: boolean,
+  reason: string,
+): Promise<FormState> {
+  await requireAdmin("/admin/posts");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("moderate_post", {
+    p_post: postId,
+    p_hide: hide,
+    p_reason: reason || undefined,
+  });
+  if (error) return { error: errorMessage(error) };
+  refresh();
+  return {};
+}
+
+/** moderate_group() sets a club's verified badge and hides or shows it; logged. */
+export async function moderateGroup(
+  groupId: string,
+  verified: boolean,
+  hide: boolean,
+  reason: string,
+): Promise<FormState> {
+  await requireAdmin("/admin/posts");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("moderate_group", {
+    p_group: groupId,
+    p_verified: verified,
+    p_hide: hide,
+    p_reason: reason || undefined,
+  });
+  if (error) return { error: errorMessage(error) };
+  refresh();
+  return {};
+}

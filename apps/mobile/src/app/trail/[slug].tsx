@@ -1,4 +1,3 @@
-import { manilaToday } from '@akyatph/schemas';
 import { difficultyBand, difficultyColors } from '@akyatph/ui-tokens';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
@@ -6,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Linking,
   Pressable,
   RefreshControl,
@@ -25,15 +25,17 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ElevationProfile, km, parseProfile, profileStats } from '@/components/elevation-profile';
+import { PostCard } from '@/components/post-card';
 import {
   CountUp,
   DrawnCheck,
   EnterItem,
+  PressableScale,
   HeartButton,
   haptic,
   ScrollReveal,
 } from '@/components/motion';
-import { RatingSummary, Stars, averageRating } from '@/components/stars';
+import { RatingSummary, Stars } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import { BAND_LABEL, SeatsBadge, masl, place } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
@@ -49,7 +51,7 @@ import {
   type IconName,
 } from '@/components/ui';
 import { Fonts, MaxContentWidth, Radius, Shadow, Spacing } from '@/constants/theme';
-import { must, useLoader } from '@/hooks/use-loader';
+import { useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
 import {
   dateParts,
@@ -62,8 +64,11 @@ import {
   tripLength,
   weekdayRange,
 } from '@/lib/format';
+import { loadTrail, packInfo, removePack, savePack } from '@/lib/offline';
 import { useSavedTrails } from '@/lib/saved';
-import { supabase } from '@/lib/supabase';
+import { useSession } from '@/lib/session';
+import { useFeed } from '@/hooks/use-feed';
+import type { Rating, Review } from '@/lib/trail-data';
 
 const WAYPOINT = {
   jump_off: { label: 'Jump-off', icon: 'flag-outline' },
@@ -95,81 +100,25 @@ function parseItinerary(value: unknown): Stop[] {
   );
 }
 
-async function fetchTrail(slug: string) {
-  const trail = must(
-    await supabase
-      .from('trails')
-      .select(
-        'id, slug, name, mountain, province, municipality, masl, difficulty, trail_class, typical_days, hours_to_summit, summary, status, source_url, elevation_profile, waypoints(id, kind, name, sort_order, elevation_m, km_from_start)',
-      )
-      .eq('slug', slug)
-      .order('sort_order', { referencedTable: 'waypoints' })
-      .maybeSingle(),
-  );
-  if (!trail) return null;
-
-  const trips = must(
-    await supabase
-      .from('expeditions')
-      .select(
-        'id, title, start_date, end_date, capacity, seats_taken, price_php, inclusions, itinerary, meeting_point, meeting_at, operator_id, operator:operators(name)',
-      )
-      .eq('trail_id', trail.id)
-      .eq('status', 'published')
-      .gt('start_date', manilaToday())
-      .order('start_date'),
-  );
-
-  // RLS leaves out hidden reviews. The list shows the newest 20; averages count them all.
-  const operatorIds = [...new Set((trips ?? []).map((t) => t.operator_id))];
-  const [reviews, trailRatings, operatorRatings] = await Promise.all([
-    supabase
-      .from('reviews')
-      .select(
-        'id, rating, body, author_name, operator_reply, created_at, expedition:expeditions(title, start_date), operator:operators(name)',
-      )
-      .eq('trail_id', trail.id)
-      .order('created_at', { ascending: false })
-      .limit(20)
-      .then(must),
-    supabase.from('reviews').select('rating').eq('trail_id', trail.id).then(must),
-    operatorIds.length
-      ? supabase
-          .from('reviews')
-          .select('operator_id, rating')
-          .in('operator_id', operatorIds)
-          .then(must)
-      : [],
-  ]);
-  const ratingOf = (ratings: { rating: number }[]): Rating => ({
-    rating: averageRating(ratings.map((r) => r.rating)),
-    count: ratings.length,
-  });
-  const operatorRating: Record<string, Rating> = {};
-  for (const id of operatorIds) {
-    operatorRating[id] = ratingOf((operatorRatings ?? []).filter((r) => r.operator_id === id));
-  }
-  return {
-    trail,
-    trips: trips ?? [],
-    reviews: reviews ?? [],
-    trailRating: ratingOf(trailRatings ?? []),
-    operatorRating,
-  };
-}
-
-type Rating = { rating: number | null; count: number };
-type Review = NonNullable<Awaited<ReturnType<typeof fetchTrail>>>['reviews'][number];
-
 export default function TrailScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { data, error, loading, refreshing, refresh } = useLoader(slug ?? null, () =>
-    fetchTrail(slug),
-  );
+  const {
+    data: loaded,
+    error,
+    loading,
+    refreshing,
+    refresh,
+    reload,
+  } = useLoader(slug ?? null, () => loadTrail(slug));
+  const data = loaded?.data ?? null;
+  const offlineSince = loaded?.offlineSince ?? null;
   const [picked, setPicked] = useState<string | null>(null);
   const saved = useSavedTrails();
+  const { session } = useSession();
+  const userId = session?.user.id ?? null;
+  const logs = useFeed(data ? { trailId: data.trail.id } : null, userId);
   const reduce = useReducedMotion();
   const { height: viewport } = useWindowDimensions();
   const headerHeight = useHeaderHeight();
@@ -208,7 +157,9 @@ export default function TrailScreen() {
           <ActivityIndicator />
         ) : (
           <ThemedText themeColor="textSecondary">
-            {error ? "This trail couldn't load. Go back and try again." : 'Trail not found.'}
+            {error
+              ? "This trail couldn't load, and it isn't saved for offline. Try again with signal."
+              : 'Trail not found.'}
           </ThemedText>
         )}
       </View>
@@ -277,7 +228,11 @@ export default function TrailScreen() {
           />
         }>
         <Animated.View style={[styles.hero, { height: heroHeight }, heroMotion]}>
-          <TrailImage slug={trail.slug} scrim style={StyleSheet.absoluteFill}>
+          <TrailImage
+            slug={trail.slug}
+            photo={trail.photo_path}
+            scrim
+            style={StyleSheet.absoluteFill}>
             <LinearGradient
               colors={['rgba(0, 0, 0, 0.35)', 'rgba(0, 0, 0, 0)']}
               style={[styles.topScrim, { height: insets.top + 56 }]}
@@ -344,6 +299,14 @@ export default function TrailScreen() {
                 </EnterItem>
               ))}
             </ScrollView>
+
+            {offlineSince ? (
+              <Notice icon="cloud-off-outline" tone="warning" title="You're offline">
+                {`Showing the copy saved ${shortDate(offlineSince)}. Pull down to refresh when you have signal.`}
+              </Notice>
+            ) : (
+              <OfflineToggle data={data} onChanged={reload} />
+            )}
 
             {trail.status !== 'open' ? (
               <Notice
@@ -624,6 +587,39 @@ export default function TrailScreen() {
             ) : null}
 
             <Reviews reviews={reviews} summary={trailRating} />
+
+            <SectionTitle
+              icon="image-multiple-outline"
+              right={
+                <ThemedText
+                  type="smallStrong"
+                  themeColor="accent"
+                  accessibilityRole="button"
+                  onPress={() => router.push(userId ? '/post/new' : '/account')}>
+                  Share yours
+                </ThemedText>
+              }>
+              Summit logs
+            </SectionTitle>
+            {logs.posts.length ? (
+              logs.posts
+                .slice(0, 3)
+                .map((post) => (
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    liked={logs.liked.has(post.id)}
+                    userId={userId}
+                    onChanged={logs.reload}
+                  />
+                ))
+            ) : (
+              <ThemedText themeColor="textSecondary">
+                {logs.loading
+                  ? 'Loading summit logs…'
+                  : 'No summit logs from this trail yet. Climbed it? Share how it went.'}
+              </ThemedText>
+            )}
           </View>
         </View>
       </Animated.ScrollView>
@@ -734,6 +730,50 @@ function Reviews({ reviews, summary }: { reviews: Review[]; summary: Rating }) {
   );
 }
 
+/** Save for offline, or the saved state with the option to remove it. */
+function OfflineToggle({
+  data,
+  onChanged,
+}: {
+  data: Parameters<typeof savePack>[0];
+  onChanged: () => void;
+}) {
+  const theme = useTheme();
+  const info = packInfo(data.trail.slug);
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={
+        info ? 'Saved for offline. Remove the offline copy.' : 'Save this trail for offline'
+      }
+      onPress={() => {
+        if (info) removePack(data.trail.slug);
+        else if (savePack(data)) haptic.success();
+        else Alert.alert("Couldn't save", 'Your phone is out of space for offline trails.');
+        onChanged();
+      }}
+      style={[styles.offline, { backgroundColor: info ? theme.primarySoft : theme.surfaceLow }]}>
+      <View style={[styles.offlineIcon, { backgroundColor: info ? theme.primary : theme.card }]}>
+        {info ? (
+          <DrawnCheck key={info.savedAt} size={18} />
+        ) : (
+          <Icon name="download-outline" size={18} color="primary" />
+        )}
+      </View>
+      <View style={styles.flex}>
+        <ThemedText type="smallStrong" themeColor={info ? 'onPrimarySoft' : 'textHeading'}>
+          {info ? `Saved for offline · ${shortDate(info.savedAt)}` : 'Save for offline'}
+        </ThemedText>
+        <ThemedText type="small" themeColor={info ? 'onPrimarySoft' : 'textSecondary'}>
+          {info
+            ? 'Opens without signal. Tap to remove.'
+            : 'Stops, elevation, itinerary, and meeting point without signal'}
+        </ThemedText>
+      </View>
+    </PressableScale>
+  );
+}
+
 function tripLabelFor(days: number) {
   return days === 1 ? 'Day hike' : `${days}-day climb`;
 }
@@ -777,6 +817,20 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: '#FFFFFF',
     textAlign: 'center',
+  },
+  offline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three - 4,
+    borderRadius: Radius.lg,
+    padding: Spacing.three - 4,
+  },
+  offlineIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   radio: {
     width: 24,

@@ -48,6 +48,8 @@ export type ExpeditionDefaults = {
   meetingPoint: string;
   /** datetime-local value in Manila time. */
   meetingAt: string;
+  /** datetime-local value in Manila time; empty means 8:00 PM on the last day. */
+  returnBy: string;
   inclusions: string[];
   itinerary: ItineraryStep[];
 };
@@ -62,6 +64,7 @@ const EMPTY: ExpeditionDefaults = {
   pricePhp: "",
   meetingPoint: "",
   meetingAt: "",
+  returnBy: "",
   inclusions: [],
   itinerary: [],
 };
@@ -331,6 +334,20 @@ export function ExpeditionForm({
                 type="datetime-local"
                 value={v.meetingAt}
                 onChange={(ev) => set("meetingAt", ev.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            <Field
+              label="Back down by (Manila)"
+              name="returnBy"
+              errors={e.returnBy}
+              hint="Two hours past this with no check-out, your team, the guide, and AkyatPH are alerted. Empty: 8:00 PM on the last day."
+            >
+              <input
+                {...fieldInput("returnBy", e.returnBy)}
+                type="datetime-local"
+                value={v.returnBy}
+                onChange={(ev) => set("returnBy", ev.target.value)}
                 className={inputClass}
               />
             </Field>

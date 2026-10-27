@@ -28,6 +28,7 @@ import { averageRating } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import {
   BAND_LABEL,
+  DifficultyBadge,
   TrailCard,
   TripCard,
   type TrailSummary,
@@ -40,6 +41,8 @@ import { TrailImage } from '@/components/trail-image';
 import { useTheme } from '@/hooks/use-theme';
 import { BOOKING_STATUS } from '@/lib/booking-status';
 import { daysBetween, dateRange } from '@/lib/format';
+import { recommend, type Climbed, type Pick } from '@/lib/recommend';
+import { useSavedTrails } from '@/lib/saved';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
@@ -67,7 +70,7 @@ async function fetchCatalog(): Promise<{ trails: TrailSummary[]; trips: TripSumm
     await supabase
       .from('trails')
       .select(
-        'id, slug, name, province, municipality, masl, difficulty, typical_days, summary, status, expeditions(id, title, start_date, end_date, capacity, seats_taken, price_php, status, operator:operators(name)), reviews(rating)',
+        'id, slug, name, province, municipality, masl, difficulty, typical_days, summary, status, photo_path, expeditions(id, title, start_date, end_date, capacity, seats_taken, price_php, status, operator:operators(name)), reviews(rating)',
       )
       .eq('is_published', true)
       .order('masl', { ascending: false }),
@@ -95,7 +98,7 @@ async function fetchCatalog(): Promise<{ trails: TrailSummary[]; trips: TripSumm
         price_php: e.price_php,
         seatsLeft: e.capacity - e.seats_taken,
         operator: e.operator.name,
-        trail: { slug: trail.slug, name: trail.name },
+        trail: { slug: trail.slug, name: trail.name, photo_path: trail.photo_path },
       });
     }
   }
@@ -108,7 +111,9 @@ async function fetchNextTrip() {
   const rows = must(
     await supabase
       .from('bookings')
-      .select('id, status, expedition:expeditions(start_date, end_date, trail:trails(name, slug))')
+      .select(
+        'id, status, expedition:expeditions(start_date, end_date, trail:trails(name, slug, photo_path))',
+      )
       .in('status', ['held', 'confirmed', 'checked_in']),
   );
   const today = manilaToday();
@@ -117,6 +122,24 @@ async function fetchNextTrip() {
       .filter((b) => b.expedition.end_date >= today)
       .sort((a, b) => a.expedition.start_date.localeCompare(b.expedition.start_date))[0] ?? null
   );
+}
+
+/** Trails the hiker finished through AkyatPH, for "Picked for you". */
+async function fetchClimbed(): Promise<Climbed[]> {
+  // RLS returns only this hiker's bookings.
+  const rows =
+    must(
+      await supabase
+        .from('bookings')
+        .select('expedition:expeditions(trail:trails(id, name, difficulty, province))')
+        .eq('status', 'completed'),
+    ) ?? [];
+  return rows.map(({ expedition: { trail } }) => ({
+    trailId: trail.id,
+    name: trail.name,
+    difficulty: trail.difficulty,
+    province: trail.province,
+  }));
 }
 
 /** "Good morning" in Manila time. */
@@ -138,6 +161,8 @@ export default function DiscoverScreen() {
   const userId = session?.user.id ?? null;
   const catalog = useLoader('catalog', fetchCatalog);
   const next = useLoader(userId, fetchNextTrip);
+  const climbed = useLoader(userId ? `climbed:${userId}` : null, fetchClimbed);
+  const saved = useSavedTrails();
   const { reload: reloadNext } = next;
   useFocusEffect(
     useCallback(() => {
@@ -184,6 +209,7 @@ export default function DiscoverScreen() {
   const name = session?.user.user_metadata?.full_name;
   const firstName = typeof name === 'string' ? name.trim().split(/\s+/)[0] : '';
   const nextTrip = userId ? next.data : null;
+  const picks = userId && !filtered ? recommend(all, climbed.data ?? [], saved.ids) : [];
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -377,6 +403,30 @@ export default function DiscoverScreen() {
                 <ThemedText themeColor="textSecondary">No trails yet.</ThemedText>
               )}
 
+              {picks.length ? (
+                <>
+                  <View style={styles.sectionHead}>
+                    <View style={styles.sectionLeft}>
+                      <Icon name="creation" size={20} color="accent" />
+                      <ThemedText type="headline" themeColor="textHeading">
+                        Picked for you
+                      </ThemedText>
+                    </View>
+                  </View>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.bleed}
+                    contentContainerStyle={styles.carousel}>
+                    {picks.map((pick, i) => (
+                      <EnterItem key={pick.trail.id} index={i}>
+                        <PickCard pick={pick} />
+                      </EnterItem>
+                    ))}
+                  </ScrollView>
+                </>
+              ) : null}
+
               <Notice icon="leaf" title="Medical certificate required">
                 <Badge label="Important" tone="danger" />
                 <ThemedText type="small" themeColor="textSecondary">
@@ -456,7 +506,12 @@ function NextTripCard({ trip }: { trip: NonNullable<Awaited<ReturnType<typeof fe
       accessibilityLabel={`Your next climb, ${expedition.trail.name}, ${when}`}
       onPress={() => router.push({ pathname: '/booking/[id]', params: { id: trip.id } })}
       style={styles.nextCard}>
-      <TrailImage slug={expedition.trail.slug} scrim style={StyleSheet.absoluteFill} />
+      <TrailImage
+        slug={expedition.trail.slug}
+        photo={expedition.trail.photo_path}
+        scrim
+        style={StyleSheet.absoluteFill}
+      />
       <View style={styles.nextBody}>
         <View style={styles.nextTop}>
           <View style={styles.nextChip}>
@@ -485,6 +540,36 @@ function NextTripCard({ trip }: { trip: NonNullable<Awaited<ReturnType<typeof fe
               <Icon name="arrow-right" size={16} color="onPrimary" />
             </View>
           </View>
+        </View>
+      </View>
+    </PressableScale>
+  );
+}
+
+/** A recommended trail: its photo, name, and why it's picked. */
+function PickCard({ pick }: { pick: Pick }) {
+  const theme = useTheme();
+  const { trail } = pick;
+  return (
+    <PressableScale
+      accessibilityRole="link"
+      accessibilityLabel={`${trail.name}. ${pick.reason}`}
+      onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trail.slug } })}
+      style={[styles.pick, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      <TrailImage slug={trail.slug} photo={trail.photo_path} style={styles.pickPhoto}>
+        <View style={styles.pickBadge}>
+          <DifficultyBadge difficulty={trail.difficulty} onPhoto />
+        </View>
+      </TrailImage>
+      <View style={styles.pickBody}>
+        <ThemedText type="headlineSm" themeColor="textHeading" numberOfLines={1}>
+          {trail.name}
+        </ThemedText>
+        <View style={styles.pickReason}>
+          <Icon name="creation" size={14} color="accent" />
+          <ThemedText type="small" themeColor="accent" numberOfLines={1} style={styles.flexShrink}>
+            {pick.reason}
+          </ThemedText>
         </View>
       </View>
     </PressableScale>
@@ -543,6 +628,18 @@ const styles = StyleSheet.create({
   },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },
   greeting: { gap: 2, marginTop: Spacing.two },
+  flexShrink: { flexShrink: 1 },
+  pick: {
+    width: 248,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    boxShadow: '0 1px 2px rgba(27, 67, 50, 0.06), 0 4px 14px -4px rgba(27, 67, 50, 0.08)',
+  },
+  pickPhoto: { height: 116 },
+  pickBadge: { padding: Spacing.two },
+  pickBody: { padding: Spacing.three - 4, gap: 4 },
+  pickReason: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   white: { color: '#FFFFFF' },
   whiteSoft: { color: 'rgba(255, 255, 255, 0.85)' },
   nextCard: {

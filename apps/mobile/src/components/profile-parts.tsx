@@ -101,6 +101,89 @@ export function ProfileCard({
   );
 }
 
+/**
+ * Another hiker's card on their public profile: the same canopy banner, their public
+ * name, bio, and follower counts. `children` holds Follow and the like.
+ */
+export function PublicProfileCard({
+  name,
+  bio,
+  since,
+  followers,
+  following,
+  verified,
+  children,
+}: {
+  name: string;
+  bio: string | null;
+  /** "Oct 2026" */
+  since: string;
+  followers: number;
+  following: number;
+  /** Has finished a climb through AkyatPH (only known when climbs are shown). */
+  verified: boolean;
+  children?: ReactNode;
+}) {
+  const theme = useTheme();
+  return (
+    <Card style={styles.identity}>
+      <View style={styles.banner}>
+        <LinearGradient
+          colors={['#2D6A4F', '#1B4332', '#012D1D']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <Ridges />
+        <View style={styles.sinceChip}>
+          <Icon name="hiking" size={13} color="onPrimary" />
+          <ThemedText type="label" style={styles.white}>
+            {`HIKING SINCE ${since.toUpperCase()}`}
+          </ThemedText>
+        </View>
+      </View>
+      <View style={styles.identityBody}>
+        <View style={[styles.avatarRing, { backgroundColor: theme.card }]}>
+          <Avatar name={name} size={84} tone="accent" />
+          {verified ? (
+            <View
+              style={[
+                styles.avatarCheck,
+                { backgroundColor: theme.success, borderColor: theme.card },
+              ]}>
+              <Icon name="check-decagram" size={13} color="onPrimary" />
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.nameBlock}>
+          <ThemedText type="title" themeColor="textHeading" numberOfLines={2}>
+            {name}
+          </ThemedText>
+          {bio ? <ThemedText themeColor="textSecondary">{bio}</ThemedText> : null}
+        </View>
+        <View style={styles.counts}>
+          <ThemedText type="small" themeColor="textSecondary">
+            <ThemedText type="smallStrong" themeColor="textHeading">
+              {followers.toLocaleString('en-PH')}
+            </ThemedText>{' '}
+            {followers === 1 ? 'follower' : 'followers'}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textMuted">
+            ·
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            <ThemedText type="smallStrong" themeColor="textHeading">
+              {following.toLocaleString('en-PH')}
+            </ThemedText>{' '}
+            following
+          </ThemedText>
+        </View>
+        {children}
+      </View>
+    </Card>
+  );
+}
+
 const FAR_RIDGE =
   'M0 84 L38 62 L74 74 L128 40 L168 62 L214 30 L258 64 L298 48 L344 72 L400 54 L400 120 L0 120 Z';
 const NEAR_RIDGE =
@@ -323,6 +406,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  counts: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   stats: { flexDirection: 'row', paddingVertical: Spacing.three + 4, paddingHorizontal: 0 },
   stat: { flex: 1, alignItems: 'center', gap: 6, paddingHorizontal: Spacing.two },
   statDivider: { borderLeftColor: 'rgba(255, 255, 255, 0.15)', borderLeftWidth: 1 },

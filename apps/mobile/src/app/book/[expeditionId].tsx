@@ -69,7 +69,7 @@ async function fetchTrip(expeditionId: string, userId: string) {
     supabase
       .from('expeditions')
       .select(
-        'id, title, start_date, end_date, capacity, seats_taken, price_php, meeting_point, meeting_at, trail:trails(slug, name, province, municipality, masl, difficulty), operator:operators(name)',
+        'id, title, start_date, end_date, capacity, seats_taken, price_php, meeting_point, meeting_at, trail:trails(slug, name, province, municipality, masl, difficulty, photo_path), operator:operators(name)',
       )
       .eq('id', expeditionId)
       .maybeSingle()
@@ -243,7 +243,7 @@ function BookingForm({ expeditionId, userId }: { expeditionId: string; userId: s
           </Card>
 
           <Card style={styles.summary}>
-            <TrailImage slug={trip.trail.slug} style={styles.thumb}>
+            <TrailImage slug={trip.trail.slug} photo={trip.trail.photo_path} style={styles.thumb}>
               <View style={styles.thumbTag}>
                 <ThemedText type="label" style={styles.white}>
                   {masl(trip.trail.masl)}

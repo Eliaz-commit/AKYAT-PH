@@ -80,6 +80,13 @@ export const NOTIFICATION_KINDS = [
   "operator_registered",
   "payout_paid",
   "guide_assigned",
+  "new_follower",
+  "post_comment",
+  "group_request",
+  "group_approved",
+  "post_reported",
+  "trip_overdue",
+  "trip_returned",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -90,3 +97,14 @@ export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
 export const GUIDE_CODE_DAYS = 7;
 /** A guide's hiker list closes this many days after the trip ends (enforced in guide_manifest()). */
 export const GUIDE_LIST_DAYS_AFTER = 3;
+
+/** How a hiking group takes new members (the groups.join_policy check). */
+export const GROUP_JOIN_POLICIES = ["open", "approval"] as const;
+export type GroupJoinPolicy = (typeof GROUP_JOIN_POLICIES)[number];
+
+/** A member's role in a group (the group_members.role check). */
+export const GROUP_ROLES = ["owner", "admin", "member"] as const;
+export type GroupRole = (typeof GROUP_ROLES)[number];
+
+/** Photos per community post (the posts.photo_paths check). */
+export const POST_PHOTOS_MAX = 4;

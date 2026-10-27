@@ -5,8 +5,8 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon } from '@/components/ui';
 
-// Photos for the seeded trails, from the Stitch designs. Other trails get a canopy gradient
-// until trails have their own photos in the trail-photos bucket.
+// Photos for the seeded trails, from the Stitch designs. A cover an admin uploaded to the
+// public trail-photos bucket takes precedence; trails with neither get a canopy gradient.
 const PHOTOS: Record<string, number> = {
   'mt-pulag-ambangeg': require('@/assets/images/trails/mt-pulag-ambangeg.jpg'),
   'mt-pulag-akiki': require('@/assets/images/trails/mt-pulag-akiki.jpg'),
@@ -14,24 +14,40 @@ const PHOTOS: Record<string, number> = {
   'mt-ugo-traverse': require('@/assets/images/trails/mt-ugo-traverse.jpg'),
 };
 
+const STORAGE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/trail-photos/`;
+
+/** The public URL of a cover photo in the trail-photos bucket. */
+export function trailPhotoUri(path: string) {
+  return STORAGE + path.split('/').map(encodeURIComponent).join('/');
+}
+
 /** A trail's photo filling its frame, with optional overlays (badges, a scrim) on top. */
 export function TrailImage({
   slug,
+  photo,
   style,
   scrim,
   children,
 }: {
   slug: string;
+  /** The trail's photo_path, when an admin uploaded a cover. */
+  photo?: string | null;
   style?: StyleProp<ViewStyle>;
   /** Darken the bottom so white text on the photo stays readable. */
   scrim?: boolean;
   children?: ReactNode;
 }) {
-  const photo = PHOTOS[slug];
+  const source = photo ? { uri: trailPhotoUri(photo) } : PHOTOS[slug];
   return (
     <View style={[styles.frame, style]}>
-      {photo ? (
-        <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+      {source ? (
+        <Image
+          source={source}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={150}
+          cachePolicy="memory-disk"
+        />
       ) : (
         <LinearGradient
           colors={['#2D6A4F', '#1B4332', '#012D1D']}

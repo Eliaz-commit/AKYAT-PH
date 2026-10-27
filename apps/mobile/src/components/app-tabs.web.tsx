@@ -23,6 +23,9 @@ export default function AppTabs() {
           <TabTrigger name="index" href="/" asChild>
             <TabButton icon="image-filter-hdr">Discover</TabButton>
           </TabTrigger>
+          <TabTrigger name="community" href="/community" asChild>
+            <TabButton icon="account-group-outline">Community</TabButton>
+          </TabTrigger>
           <TabTrigger name="flora" href="/flora" asChild>
             <TabButton icon="leaf">Flora</TabButton>
           </TabTrigger>
@@ -46,12 +49,18 @@ export function TabButton({
 }: TabTriggerSlotProps & { icon: IconName }) {
   const theme = useTheme();
   return (
-    <Pressable {...props} style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+    <Pressable
+      {...props}
+      accessibilityLabel={typeof children === 'string' ? children : undefined}
+      style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
       <View style={[styles.tabInner, isFocused && { backgroundColor: theme.primary }]}>
         <Icon name={icon} size={18} color={isFocused ? 'onPrimary' : 'textMuted'} />
-        <ThemedText type="smallStrong" themeColor={isFocused ? 'onPrimary' : 'textMuted'}>
-          {children}
-        </ThemedText>
+        {/* Five tabs fit a phone only if the ones not in use show just their icon. */}
+        {isFocused ? (
+          <ThemedText type="smallStrong" themeColor="onPrimary">
+            {children}
+          </ThemedText>
+        ) : null}
       </View>
     </Pressable>
   );

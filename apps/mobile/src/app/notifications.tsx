@@ -57,6 +57,13 @@ const KIND: Record<
   operator_registered: { icon: 'store-outline', background: 'surfaceHigh', color: 'primary' },
   payout_paid: { icon: 'cash-check', background: 'primarySoft', color: 'primary' },
   guide_assigned: { icon: 'hiking', background: 'primarySoft', color: 'primary' },
+  new_follower: { icon: 'account-heart-outline', background: 'accentSoft', color: 'onAccentSoft' },
+  post_comment: { icon: 'comment-text-outline', background: 'surfaceHigh', color: 'primary' },
+  group_request: { icon: 'account-clock-outline', background: 'warmBackground', color: 'warmText' },
+  group_approved: { icon: 'account-group-outline', background: 'primarySoft', color: 'primary' },
+  post_reported: { icon: 'flag-outline', background: 'dangerBackground', color: 'danger' },
+  trip_overdue: { icon: 'alert-octagon-outline', background: 'dangerBackground', color: 'danger' },
+  trip_returned: { icon: 'flag-checkered', background: 'primarySoft', color: 'primary' },
 };
 
 export default function NotificationsScreen() {

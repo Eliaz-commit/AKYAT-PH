@@ -23,6 +23,8 @@ export type TrailSummary = {
   typical_days: number;
   summary: string | null;
   status: 'open' | 'restricted' | 'closed';
+  /** An admin-uploaded cover in the trail-photos bucket. */
+  photo_path: string | null;
   /** Earliest bookable trip date (YYYY-MM-DD), if any. */
   nextTrip: string | null;
   /** Lowest price per hiker among bookable trips. */
@@ -40,7 +42,7 @@ export type TripSummary = {
   price_php: number;
   seatsLeft: number;
   operator: string;
-  trail: Pick<TrailSummary, 'slug' | 'name'>;
+  trail: Pick<TrailSummary, 'slug' | 'name' | 'photo_path'>;
 };
 
 export const BAND_LABEL = { minor: 'Minor', moderate: 'Moderate', major: 'Major' } as const;
@@ -114,7 +116,7 @@ export function TrailCard({ trail, width }: { trail: TrailSummary; width: number
         Shadow.card,
         { width, backgroundColor: theme.card, borderColor: theme.border },
       ]}>
-      <TrailImage slug={trail.slug} style={styles.photo}>
+      <TrailImage slug={trail.slug} photo={trail.photo_path} style={styles.photo}>
         <View style={styles.photoTop}>
           <View style={styles.photoBadges}>
             <DifficultyBadge difficulty={trail.difficulty} onPhoto />
@@ -208,7 +210,7 @@ export function TripCard({ trip }: { trip: TripSummary }) {
       onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trip.trail.slug } })}>
       <Card style={styles.trip}>
         <View style={styles.tripTop}>
-          <TrailImage slug={trip.trail.slug} style={styles.thumb} />
+          <TrailImage slug={trip.trail.slug} photo={trip.trail.photo_path} style={styles.thumb} />
           <View style={styles.tripText}>
             <ThemedText type="label" themeColor="accent">
               {tripLabel(trip.start_date, trip.end_date).toUpperCase()}

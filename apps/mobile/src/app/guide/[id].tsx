@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 
+import { ReturnCard } from '@/components/return-card';
 import { ThemedText } from '@/components/themed-text';
 import { TrailImage } from '@/components/trail-image';
 import {
@@ -129,6 +130,8 @@ export default function GuideTripScreen() {
             <CheckInMeter done={trip.checked_in} total={trip.hikers} />
           </View>
         </Card>
+
+        <ReturnCard expeditionId={trip.expedition_id} checkedIn={trip.checked_in} />
 
         {closed ? (
           <Notice icon="lock-outline" title="The hiker list has closed">

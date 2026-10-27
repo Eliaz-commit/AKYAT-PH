@@ -39,7 +39,7 @@ async function EditExpedition({
     supabase
       .from("expeditions")
       .select(
-        "id, trail_id, title, start_date, end_date, capacity, min_participants, price_php, meeting_point, meeting_at, inclusions, itinerary, status",
+        "id, trail_id, title, start_date, end_date, capacity, min_participants, price_php, meeting_point, meeting_at, return_by, inclusions, itinerary, status",
       )
       .eq("id", id)
       .eq("operator_id", operator.id)
@@ -60,6 +60,7 @@ async function EditExpedition({
     pricePhp: String(Number(e.price_php)),
     meetingPoint: e.meeting_point ?? "",
     meetingAt: toLocalInput(e.meeting_at),
+    returnBy: toLocalInput(e.return_by),
     inclusions: e.inclusions,
     itinerary: Array.isArray(e.itinerary) ? (e.itinerary as ItineraryStep[]) : [],
   };

@@ -31,6 +31,7 @@ import { createClient } from "@/lib/supabase/server";
 import { DangerZone, PublishButton } from "./expedition-actions";
 import { ManifestTable, type ManifestRow } from "./manifest-table";
 import { PermitPanel } from "./permit-panel";
+import { ReturnPanel } from "./return-panel";
 
 export const metadata: Metadata = { title: "Manifest and permit" };
 
@@ -221,6 +222,9 @@ async function Expedition({ params }: Pick<PageProps<"/operator/expeditions/[id]
             This trip ended on {formatDate(e.end_date)}. Its manifest and permit stay here as a
             record and can&apos;t change.
           </p>
+        )}
+        {(e.status === "published" || e.status === "completed") && (
+          <ReturnPanel expeditionId={e.id} />
         )}
         {permit && (
           <PermitPanel

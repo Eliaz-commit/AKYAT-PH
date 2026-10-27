@@ -53,7 +53,7 @@ async function fetchBooking(id: string) {
     await supabase
       .from('bookings')
       .select(
-        'id, reference, status, seats, total_php, hold_expires_at, cancel_reason, expedition:expeditions(id, title, start_date, end_date, meeting_point, meeting_at, inclusions, trail:trails(name, slug, masl, difficulty), operator:operators(name, contact_phone, contact_email)), participants(id, full_name, is_booker, created_at, clearances(id, kind, status, note)), payments(status, provider, amount_php), review:reviews(rating, body, operator_reply, hidden_reason)',
+        'id, reference, status, seats, total_php, hold_expires_at, cancel_reason, expedition:expeditions(id, title, start_date, end_date, meeting_point, meeting_at, inclusions, trail:trails(name, slug, masl, difficulty, photo_path), operator:operators(name, contact_phone, contact_email)), participants(id, full_name, is_booker, created_at, clearances(id, kind, status, note)), payments(status, provider, amount_php), review:reviews(rating, body, operator_reply, hidden_reason)',
       )
       .eq('id', id)
       .order('created_at', { referencedTable: 'participants' })
@@ -201,7 +201,7 @@ function Summary({ booking }: { booking: Booking }) {
   const trip = booking.expedition;
   return (
     <Card style={styles.summary}>
-      <TrailImage slug={trip.trail.slug} style={styles.hero}>
+      <TrailImage slug={trip.trail.slug} photo={trip.trail.photo_path} style={styles.hero}>
         <View style={styles.heroTop}>
           {/* Keyed by status, so a live change (paid, checked in) fades the new badge in. */}
           <FadeInView key={booking.status}>
