@@ -1,0 +1,25 @@
+{
+  "name": "@akyatph/promo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render AkyatPromo out/akyatph-promo.mp4",
+    "voiceover": "node --env-file-if-exists=.env scripts/voiceover.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@akyatph/ui-tokens": "workspace:*",
+    "@remotion/cli": "4.0.536",
+    "@remotion/google-fonts": "4.0.536",
+    "@remotion/media": "4.0.536",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "remotion": "4.0.536"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

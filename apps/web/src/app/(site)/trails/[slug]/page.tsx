@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { HeartPulse, MapPin, TriangleAlert } from "lucide-react";
+import { HeartPulse, MapPin, MessageSquareQuote, TriangleAlert } from "lucide-react";
 import { manilaToday } from "@akyatph/schemas";
 import { DifficultyBadge } from "@/components/difficulty-badge";
 import { ElevationProfile, parseProfile, profileStats } from "@/components/elevation-profile";
@@ -190,25 +190,27 @@ async function Trail({ params }: Pick<PageProps<"/trails/[slug]">, "params">) {
             operatorId: t.operator_id,
           }))}
         >
-          <div className="flex flex-wrap gap-2">
-            <span className="flex items-center gap-2 rounded-xl border border-line bg-surface-elevated px-3.5 py-2.5">
-              <span className="text-[10px] font-bold tracking-[0.06em] text-muted uppercase">
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="rounded-xl border border-line bg-surface-elevated px-3.5 py-2.5">
+              <dt className="text-[11px] font-bold tracking-[0.06em] text-muted uppercase">
                 Difficulty
-              </span>
-              <DifficultyBadge level={trail.difficulty} />
-            </span>
+              </dt>
+              <dd className="mt-1">
+                <DifficultyBadge level={trail.difficulty} />
+              </dd>
+            </div>
             {stats.map((s) => (
-              <span
+              <div
                 key={s.label}
-                className="rounded-xl border border-line bg-surface-elevated px-3.5 py-2"
+                className="rounded-xl border border-line bg-surface-elevated px-3.5 py-2.5"
               >
-                <span className="block text-[10px] font-bold tracking-[0.06em] text-muted uppercase">
+                <dt className="text-[11px] font-bold tracking-[0.06em] text-muted uppercase">
                   {s.label}
-                </span>
-                <span className="text-sm font-semibold text-ink">{s.value}</span>
-              </span>
+                </dt>
+                <dd className="mt-0.5 font-semibold text-ink">{s.value}</dd>
+              </div>
             ))}
-          </div>
+          </dl>
 
           {trail.status !== "open" && (
             <Notice
@@ -336,9 +338,18 @@ function Reviews({ reviews, summary }: { reviews: ReviewRow[]; summary: Operator
         <RatingSummary rating={summary.rating} count={summary.count} />
       </div>
       {reviews.length === 0 ? (
-        <p className="mt-3 text-muted">
-          No reviews yet. Hikers can review a trip on this trail once they&apos;ve climbed it.
-        </p>
+        <div className="mt-4 flex gap-4 rounded-card border border-dashed border-line-strong bg-surface-elevated p-5">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-soft text-amber-text">
+            <MessageSquareQuote className="size-5" aria-hidden />
+          </span>
+          <div>
+            <p className="font-semibold text-ink">No reviews yet</p>
+            <p className="mt-1 text-sm text-muted">
+              Only hikers who climbed this trail with AkyatPH can review it, so every review here
+              comes from a real trip.
+            </p>
+          </div>
+        </div>
       ) : (
         <ul className="mt-4 flex flex-col gap-3">
           {reviews.map((r) => (

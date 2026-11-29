@@ -2,7 +2,18 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BadgeCheck, MapPin, Mountain, Search, X } from "lucide-react";
+import {
+  BadgeCheck,
+  CalendarClock,
+  ClipboardCheck,
+  Map as MapIcon,
+  MapPin,
+  Mountain,
+  Search,
+  ShieldCheck,
+  Ticket,
+  X,
+} from "lucide-react";
 import { difficultyBand } from "@akyatph/ui-tokens";
 import { SeatsBadge } from "@/components/seats-badge";
 import { TrailCard } from "@/components/trail-card";
@@ -31,6 +42,14 @@ function provincesOf(trails: TrailSummary[]): string[] {
   for (const t of trails) counts.set(t.province, (counts.get(t.province) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([p]) => p);
 }
+
+// Short claims the product keeps; the "Why AkyatPH" section spells each one out.
+const TRUST = [
+  { icon: BadgeCheck, label: "Verified operators" },
+  { icon: ClipboardCheck, label: "Permit tracked live" },
+  { icon: Ticket, label: "Seats never overbooked" },
+  { icon: ShieldCheck, label: "Medical files kept private" },
+];
 
 const selectClass =
   "h-12 w-full appearance-none rounded-xl border border-input bg-white px-3 text-body outline-none focus:border-primary focus:ring-3 focus:ring-primary/15";
@@ -74,9 +93,9 @@ export function DiscoverCatalog({
           e.preventDefault();
           document.getElementById("trails")?.scrollIntoView();
         }}
-        className="relative z-10 -mt-10 grid w-full gap-3 rounded-sheet border border-line bg-surface-elevated p-4 shadow-raised md:-mt-12 md:grid-cols-[1.4fr_1fr_1fr_auto] md:p-5"
+        className="relative z-10 -mt-10 grid w-full grid-cols-2 gap-3 rounded-sheet border border-line bg-surface-elevated p-4 shadow-raised md:-mt-12 md:grid-cols-[1.4fr_1fr_1fr_auto] md:p-5"
       >
-        <label className="flex flex-col gap-1.5">
+        <label className="col-span-2 flex flex-col gap-1.5 md:col-span-1">
           <span className="flex items-center gap-1.5 text-xs font-bold tracking-[0.06em] text-muted uppercase">
             <MapPin className="size-3.5" aria-hidden /> Destination
           </span>
@@ -99,8 +118,10 @@ export function DiscoverCatalog({
             )}
           </span>
         </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-bold tracking-[0.06em] text-muted uppercase">Province</span>
+        <label className="flex min-w-0 flex-col gap-1.5">
+          <span className="flex items-center gap-1.5 text-xs font-bold tracking-[0.06em] text-muted uppercase">
+            <MapIcon className="size-3.5" aria-hidden /> Province
+          </span>
           <select
             value={province}
             onChange={(e) => setProvince(e.target.value)}
@@ -114,7 +135,7 @@ export function DiscoverCatalog({
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1.5">
+        <label className="flex min-w-0 flex-col gap-1.5">
           <span className="flex items-center gap-1.5 text-xs font-bold tracking-[0.06em] text-muted uppercase">
             <Mountain className="size-3.5" aria-hidden /> Difficulty
           </span>
@@ -123,7 +144,7 @@ export function DiscoverCatalog({
             onChange={(e) => setBand(e.target.value as Band | "")}
             className={selectClass}
           >
-            <option value="">All grades (1/9 to 9/9)</option>
+            <option value="">All grades</option>
             {BANDS.map((b) => (
               <option key={b.key} value={b.key}>
                 {b.label}
@@ -133,12 +154,12 @@ export function DiscoverCatalog({
         </label>
         <button
           type="submit"
-          className="flex h-12 items-center justify-center gap-2 self-end rounded-xl bg-terracotta px-6 font-semibold text-white transition-colors hover:bg-terracotta-hover"
+          className="press col-span-2 flex h-12 items-center justify-center gap-2 self-end rounded-xl bg-terracotta px-6 font-semibold text-white hover:bg-terracotta-hover md:col-span-1"
         >
           <Search className="size-4" aria-hidden />
           Find trails
         </button>
-        <div className="flex flex-wrap items-center gap-2 md:col-span-4">
+        <div className="col-span-2 flex flex-wrap items-center gap-2 md:col-span-4">
           <span className="text-xs font-semibold text-muted">Summit height:</span>
           {(Object.keys(HEIGHTS) as Height[]).map((key) => (
             <button
@@ -146,7 +167,7 @@ export function DiscoverCatalog({
               type="button"
               aria-pressed={height === key}
               onClick={() => setHeight(height === key ? null : key)}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+              className={`min-h-8 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                 height === key
                   ? "border-primary bg-primary text-white"
                   : "border-line-strong text-body hover:border-primary hover:text-primary"
@@ -166,6 +187,20 @@ export function DiscoverCatalog({
           )}
         </div>
       </form>
+
+      <ul
+        className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4"
+        aria-label="Why book here"
+      >
+        {TRUST.map((t) => (
+          <li key={t.label} className="flex items-center gap-2.5 text-sm">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+              <t.icon className="size-4" aria-hidden />
+            </span>
+            <span className="leading-tight font-semibold text-ink">{t.label}</span>
+          </li>
+        ))}
+      </ul>
 
       <section id="trails" className="scroll-mt-6 pt-14">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -207,9 +242,36 @@ export function DiscoverCatalog({
           Seats are held for you while you pay, so a trip can&apos;t be overbooked.
         </p>
         {departures.length === 0 ? (
-          <p className="mt-6 text-muted">
-            {filtered ? "No trips on these trails yet." : "No trips are open for booking yet."}
-          </p>
+          <div className="mt-6 flex flex-col items-start gap-4 rounded-card border border-dashed border-line-strong bg-surface-elevated p-6 sm:flex-row sm:items-center">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+              <CalendarClock className="size-6" aria-hidden />
+            </span>
+            <div className="flex-1">
+              <p className="font-semibold text-ink">
+                {filtered ? "No trips on these trails yet" : "New departures are on the way"}
+              </p>
+              <p className="mt-1 text-sm text-muted">
+                Verified operators post trips once their permits are lined up. Open a trail to see
+                what the climb takes and what to prepare.
+              </p>
+            </div>
+            {filtered ? (
+              <button
+                type="button"
+                onClick={clear}
+                className="press rounded-full border-[1.5px] border-line-strong px-4 py-2 text-sm font-semibold hover:bg-surface-sunken"
+              >
+                Clear filters
+              </button>
+            ) : (
+              <a
+                href="#trails"
+                className="press rounded-full border-[1.5px] border-line-strong px-4 py-2 text-sm font-semibold hover:bg-surface-sunken"
+              >
+                Browse trails
+              </a>
+            )}
+          </div>
         ) : (
           <ul className="mt-6 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface-elevated">
             {departures.map((trip) => (

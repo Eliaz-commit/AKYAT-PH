@@ -6,7 +6,8 @@ import {
   TabTriggerSlotProps,
   TabListProps,
 } from 'expo-router/ui';
-import { Pressable, View, StyleSheet } from 'react-native';
+import type { Ref } from 'react';
+import { Pressable, View, StyleSheet, type ViewInstance } from 'react-native';
 
 import { ThemedText } from './themed-text';
 import { Icon, type IconName } from './ui';
@@ -45,12 +46,16 @@ export function TabButton({
   children,
   isFocused,
   icon,
+  ref,
   ...props
 }: TabTriggerSlotProps & { icon: IconName }) {
   const theme = useTheme();
   return (
     <Pressable
       {...props}
+      // expo-router 58 still types this ref as the View component; at runtime it's the
+      // host instance Pressable expects (React Native 0.88's stricter types).
+      ref={ref as Ref<ViewInstance> | undefined}
       accessibilityLabel={typeof children === 'string' ? children : undefined}
       style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
       <View style={[styles.tabInner, isFocused && { backgroundColor: theme.primary }]}>

@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-17",
+  "framework": "Next.js 16.4.0 App Router with Tailwind CSS 4",
+  "font_stack": "Plus Jakarta Sans display and Inter body via next/font",
+  "palette": "Cordillera Canopy tokens from packages/ui-tokens/src/theme.css",
+  "motion": "No motion library; existing CSS motion utilities only",
+  "spacing": "Tailwind utility scale with a 4px base",
+  "preserve": [
+    "font stack",
+    "forest and terracotta palette",
+    "shared header and footer",
+    "auth behavior"
+  ]
+}

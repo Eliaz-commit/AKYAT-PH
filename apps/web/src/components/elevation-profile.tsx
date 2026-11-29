@@ -120,15 +120,23 @@ export function ElevationProfile({
         ))}
       </div>
       {majors.length > 0 && (
-        <ol className="mt-3 flex justify-between gap-3 overflow-x-auto text-xs">
+        // Equal columns that always fit: names wrap instead of running off the edge. The
+        // first label hugs the left, the last the right, the rest sit centered.
+        <ol
+          className="mt-3 grid gap-2 text-xs"
+          style={{ gridTemplateColumns: `repeat(${majors.length}, minmax(0, 1fr))` }}
+        >
           {majors.map((s) => (
-            <li key={`${s.kind}-${s.at}`} className="shrink-0 last:text-right">
+            <li
+              key={`${s.kind}-${s.at}`}
+              className="min-w-0 text-center first:text-left last:text-right"
+            >
               <p
-                className={`font-semibold ${s.kind === "summit" ? "text-terracotta" : "text-ink"}`}
+                className={`leading-tight font-semibold ${s.kind === "summit" ? "text-terracotta" : "text-ink"}`}
               >
                 {shortName(s)}
               </p>
-              <p className="text-muted">{Math.round(s.m).toLocaleString("en-PH")} MASL</p>
+              <p className="mt-0.5 text-muted">{Math.round(s.m).toLocaleString("en-PH")} m</p>
             </li>
           ))}
         </ol>

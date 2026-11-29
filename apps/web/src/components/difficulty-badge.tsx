@@ -12,7 +12,7 @@ export function DifficultyBadge({ level }: { level: number }) {
   const band = difficultyBand(level);
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold tracking-[0.06em] uppercase ${STYLES[band]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold tracking-[0.04em] whitespace-nowrap uppercase ${STYLES[band]}`}
     >
       {LABELS[band]} {level}/9
     </span>

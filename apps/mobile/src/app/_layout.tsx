@@ -59,6 +59,7 @@ export default function RootLayout() {
             <StatusBar style="dark" />
             <Stack
               screenOptions={{
+                headerTransparent: false,
                 headerBackButtonDisplayMode: 'minimal',
                 headerTintColor: Colors.primary,
                 headerShadowVisible: false,

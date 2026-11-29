@@ -35,3 +35,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 *.log
+
+# local working files (paper build scripts, renders)
+docs/research/working-files/
+__pycache__/

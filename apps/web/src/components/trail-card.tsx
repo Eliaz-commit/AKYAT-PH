@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { CalendarDays } from "lucide-react";
+import { ArrowRight, CalendarDays } from "lucide-react";
 import type { TrailSummary } from "@/lib/catalog";
 import { formatDate, peso, place } from "@/lib/format";
 import { DifficultyBadge } from "./difficulty-badge";
@@ -47,16 +47,31 @@ export function TrailCard({ trail, index }: { trail: TrailSummary; index?: numbe
           </p>
         )}
         <div className="mt-auto flex items-end justify-between gap-3 border-t border-line pt-3">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-            <CalendarDays className="size-3.5" aria-hidden />
-            {trail.nextTrip ? `Next: ${formatDate(trail.nextTrip)}` : "No open trips yet"}
-          </span>
-          {trail.fromPrice !== null && (
+          {trail.nextTrip ? (
+            <span className="flex items-center gap-1.5 text-sm font-semibold text-primary">
+              <CalendarDays className="size-4" aria-hidden />
+              Next: {formatDate(trail.nextTrip)}
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5 text-sm text-muted">
+              <CalendarDays className="size-4" aria-hidden />
+              New dates soon
+            </span>
+          )}
+          {trail.fromPrice !== null ? (
             <span className="text-right">
-              <span className="block text-[11px] text-muted">from</span>
+              <span className="block text-xs text-muted">from</span>
               <span className="font-headline text-lg font-bold text-ink">
                 {peso(trail.fromPrice)}
               </span>
+            </span>
+          ) : (
+            <span className="flex items-center gap-1 text-sm font-semibold text-primary">
+              View trail
+              <ArrowRight
+                className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+                aria-hidden
+              />
             </span>
           )}
         </div>

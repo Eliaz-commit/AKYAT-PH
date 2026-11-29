@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { CircleAlert, CircleCheck, LoaderCircle, Users, type LucideIcon } from "lucide-react";
+import { useFormStatus } from "react-dom";
 import { signIn, signInWithGoogle, signUp, type AuthFormState } from "./actions";
 import { Field } from "./field";
 
@@ -18,56 +20,70 @@ export function AuthForm() {
   const googleFailed = params.get("error") === "google";
   const accountDeleted = params.get("deleted") === "1";
   const [mode, setMode] = useState<Mode>("sign-in");
+  const isSignIn = mode === "sign-in";
 
   return (
-    <div className="rounded-sheet border border-line bg-surface-elevated p-6 shadow-raised md:p-8">
-      <div className="mb-6 grid grid-cols-2 rounded-full bg-surface-sunken p-1 text-sm font-semibold">
+    <div className="w-full max-w-md">
+      <div className="mb-7">
+        <h1 className="min-w-0 text-3xl font-extrabold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-4xl">
+          {isSignIn ? "Welcome back." : "Create your account."}
+        </h1>
+        <p className="mt-2 max-w-md text-sm leading-6 text-muted" aria-live="polite">
+          {isSignIn
+            ? "Sign in to manage your climbs, bookings, and permit updates."
+            : "Save trails, book guided climbs, and keep every trip detail together."}
+        </p>
+      </div>
+
+      <div
+        className="mb-6 grid grid-cols-2 rounded-xl border border-line bg-surface-sunken p-1 text-sm font-semibold"
+        aria-label="Choose an account action"
+      >
         {(["sign-in", "sign-up"] as const).map((m) => (
           <button
             key={m}
             type="button"
             onClick={() => setMode(m)}
             aria-pressed={mode === m}
-            className={`rounded-full py-2 transition-colors ${
-              mode === m ? "bg-primary text-white" : "text-muted hover:text-body"
+            className={`press min-h-11 whitespace-nowrap rounded-lg px-3 py-2 transition-[background-color,color,box-shadow,transform] disabled:cursor-not-allowed disabled:opacity-55 ${
+              mode === m
+                ? "bg-surface-elevated text-primary shadow-sm"
+                : "text-muted hover:bg-surface-elevated/60 hover:text-body"
             }`}
           >
             {m === "sign-in" ? "Sign in" : "Create account"}
           </button>
         ))}
       </div>
-      {accountDeleted && (
-        <p role="status" className="mb-4 rounded-lg bg-primary-soft p-3 text-sm text-primary">
-          Your account is deleted. Thanks for hiking with AkyatPH.
-        </p>
-      )}
-      {linkExpired && (
-        <p role="alert" className="mb-4 rounded-lg bg-amber-soft p-3 text-sm text-amber-text">
-          That link has expired. Sign in, or create your account again.
-        </p>
-      )}
-      {googleFailed && (
-        <p role="alert" className="mb-4 rounded-lg bg-amber-soft p-3 text-sm text-amber-text">
-          Google sign-in didn&apos;t finish. Try again, or use your email.
-        </p>
-      )}
-      {next.startsWith("/operator/invite/") && (
-        <p className="mb-4 rounded-lg bg-primary-soft p-3 text-sm text-primary">
-          You&apos;re joining an operator&apos;s team. Sign in, or create an account, with the email
-          address the owner invited.
-        </p>
-      )}
+
+      <div className="mb-5 space-y-3">
+        {accountDeleted && (
+          <Notice role="status" tone="success" icon={CircleCheck}>
+            Your account is deleted. Thanks for hiking with AkyatPH.
+          </Notice>
+        )}
+        {linkExpired && (
+          <Notice role="alert" tone="warning" icon={CircleAlert}>
+            That link has expired. Sign in, or create your account again.
+          </Notice>
+        )}
+        {googleFailed && (
+          <Notice role="alert" tone="warning" icon={CircleAlert}>
+            Google sign-in didn&apos;t finish. Try again, or use your email.
+          </Notice>
+        )}
+        {next.startsWith("/operator/invite/") && (
+          <Notice tone="info" icon={Users}>
+            You&apos;re joining an operator&apos;s team. Use the email address the owner invited.
+          </Notice>
+        )}
+      </div>
+
       {GOOGLE_ENABLED && (
         <>
           <form action={signInWithGoogle}>
             <input type="hidden" name="next" value={next} />
-            <button
-              type="submit"
-              className="flex h-12 w-full items-center justify-center gap-3 rounded-full border-[1.5px] border-line-strong bg-white font-semibold text-body transition-colors hover:bg-surface-sunken"
-            >
-              <GoogleMark />
-              Continue with Google
-            </button>
+            <GoogleButton />
           </form>
           <p className="my-5 flex items-center gap-3 text-xs font-semibold text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
             or with email
@@ -76,6 +92,17 @@ export function AuthForm() {
       )}
       {/* Keyed by mode so switching tabs starts a fresh form state. */}
       <ModeForm key={mode} mode={mode} next={next} />
+
+      <p className="mt-6 text-center text-xs leading-5 text-muted">
+        See how AkyatPH handles your details in the{" "}
+        <Link
+          href="/privacy"
+          className="whitespace-nowrap font-semibold text-primary hover:underline"
+        >
+          privacy notice
+        </Link>
+        .
+      </p>
     </div>
   );
 }
@@ -87,7 +114,7 @@ function ModeForm({ mode, next }: { mode: Mode; next: string }) {
   );
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={formAction} className="flex flex-col gap-3.5">
       <input type="hidden" name="next" value={next} />
       {mode === "sign-up" && (
         <Field
@@ -98,10 +125,12 @@ function ModeForm({ mode, next }: { mode: Mode; next: string }) {
         />
       )}
       <Field
-        label="Email"
+        label="Email address"
         name="email"
         type="email"
         autoComplete="email"
+        autoCapitalize="none"
+        spellCheck={false}
         errors={state.fieldErrors?.email}
       />
       <Field
@@ -110,36 +139,89 @@ function ModeForm({ mode, next }: { mode: Mode; next: string }) {
         type="password"
         minLength={8}
         autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
+        hint={mode === "sign-up" ? "Use at least 8 characters." : undefined}
+        labelAction={
+          mode === "sign-in" ? (
+            <Link
+              href={`/reset-password?next=${encodeURIComponent(next)}`}
+              className="whitespace-nowrap font-semibold text-primary hover:underline"
+            >
+              Forgot password?
+            </Link>
+          ) : undefined
+        }
         errors={state.fieldErrors?.password}
       />
-      {mode === "sign-in" && (
-        <Link
-          href={`/reset-password?next=${encodeURIComponent(next)}`}
-          className="-mt-2 self-end text-sm font-semibold text-primary hover:underline"
-        >
-          Forgot password?
-        </Link>
-      )}
 
       {state.error && (
-        <p role="alert" className="text-sm font-medium text-danger">
+        <Notice role="alert" tone="error" icon={CircleAlert}>
           {state.error}
-        </p>
+        </Notice>
       )}
       {state.message && (
-        <p role="status" className="rounded-lg bg-primary-soft p-3 text-sm text-primary">
+        <Notice role="status" tone="success" icon={CircleCheck}>
           {state.message}
-        </p>
+        </Notice>
       )}
 
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 h-12 rounded-full bg-primary font-semibold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
+        aria-busy={pending}
+        className="press mt-1 flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-4 font-semibold text-white transition-[background-color,transform] hover:bg-primary-hover active:bg-primary-active disabled:cursor-not-allowed disabled:opacity-60"
       >
+        {pending && (
+          <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+        )}
         {pending ? "One moment…" : mode === "sign-in" ? "Sign in" : "Create account"}
       </button>
     </form>
+  );
+}
+
+type NoticeProps = {
+  children: ReactNode;
+  icon: LucideIcon;
+  role?: "alert" | "status";
+  tone: "error" | "info" | "success" | "warning";
+};
+
+const noticeTone: Record<NoticeProps["tone"], string> = {
+  error: "border-danger/20 bg-danger/5 text-danger",
+  info: "border-primary/20 bg-primary-soft/55 text-primary",
+  success: "border-primary/20 bg-primary-soft/55 text-primary",
+  warning: "border-amber-border bg-amber-soft text-amber-text",
+};
+
+function Notice({ children, icon: Icon, role, tone }: NoticeProps) {
+  return (
+    <p
+      role={role}
+      className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm leading-5 ${noticeTone[tone]}`}
+    >
+      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+function GoogleButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      aria-busy={pending}
+      className="press flex h-12 w-full items-center justify-center gap-3 whitespace-nowrap rounded-xl border border-line-strong bg-surface-elevated px-4 font-semibold text-body transition-[background-color,transform] hover:bg-surface-sunken active:bg-surface-sunken disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      {pending ? (
+        <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+      ) : (
+        <GoogleMark />
+      )}
+      {pending ? "Connecting…" : "Continue with Google"}
+    </button>
   );
 }
 

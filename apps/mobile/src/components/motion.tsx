@@ -11,6 +11,7 @@ import {
   type PressableProps,
   type StyleProp,
   type TextStyle,
+  type ViewInstance,
   type ViewStyle,
 } from 'react-native';
 import Animated, {
@@ -485,7 +486,7 @@ export function ScrollReveal({
   margin?: number;
   children: (revealed: boolean) => ReactNode;
 }) {
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewInstance>(null);
   const top = useSharedValue(Number.POSITIVE_INFINITY);
   const [revealed, setRevealed] = useState(false);
   useAnimatedReaction(

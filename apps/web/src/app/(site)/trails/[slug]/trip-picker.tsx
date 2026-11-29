@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { BadgeCheck, CalendarCheck, Check, MapPin, ShieldCheck } from "lucide-react";
+import { BadgeCheck, CalendarCheck, CalendarClock, Check, MapPin, ShieldCheck } from "lucide-react";
 import { SeatsBadge } from "@/components/seats-badge";
 import { RatingSummary } from "@/components/stars";
 import {
@@ -108,7 +108,24 @@ export function TripPicker({
             )}
           </div>
           {trips.length === 0 ? (
-            <p className="mt-3 text-muted">No trips are open for booking yet. Check back soon.</p>
+            <div className="mt-4 flex gap-4 rounded-card border border-dashed border-line-strong bg-surface-elevated p-5">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <CalendarClock className="size-5" aria-hidden />
+              </span>
+              <div>
+                <p className="font-semibold text-ink">No departures open yet</p>
+                <p className="mt-1 text-sm text-muted">
+                  Verified operators add trips here once their permits are lined up. Until then,
+                  read up on the trail and get your fit-to-climb certificate ready.
+                </p>
+                <Link
+                  href="/#trails"
+                  className="mt-3 inline-block text-sm font-semibold text-primary hover:underline"
+                >
+                  See trails with open trips
+                </Link>
+              </div>
+            </div>
           ) : (
             <div role="radiogroup" aria-label="Departures" className="mt-4 flex flex-col gap-3">
               {trips.map((t) => {
@@ -259,7 +276,10 @@ export function TripPicker({
       </aside>
 
       {/* On phones the price and Book button stay at the bottom of the screen. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-4 border-t border-line bg-surface-elevated px-4 py-3 lg:hidden">
+      <div
+        data-bottom-bar
+        className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-4 border-t border-line bg-surface-elevated px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
+      >
         <div className="min-w-0 flex-1">{booking}</div>
         <div className="shrink-0">{bookButton}</div>
       </div>

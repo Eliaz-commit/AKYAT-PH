@@ -1,59 +1,63 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BadgeCheck, ClipboardCheck, HeartPulse, Lock, Ticket } from "lucide-react";
+import { BadgeCheck, Check, X } from "lucide-react";
 import { MEDICAL_RETENTION_DAYS } from "@akyatph/schemas";
+import { HeroSlideshow } from "@/components/hero-slideshow";
 import { getCatalog } from "@/lib/catalog";
 import { DiscoverCatalog } from "./discover-catalog";
 
-const PROMISES = [
+// The hero's rotating photos: the trail photos bundled in public/trails. The first one
+// loads first, so keep the sea-of-clouds shot at the front.
+const HERO_PHOTOS = [
+  "/trails/mt-pulag-ambangeg.jpg",
+  "/trails/mt-ulap.jpg",
+  "/trails/mt-ugo-traverse.jpg",
+  "/trails/mt-pulag-akiki.jpg",
+];
+
+// How booking here differs from joining through a Facebook group (design doc: the problem).
+const COMPARE = [
   {
-    icon: BadgeCheck,
-    title: "Verified operators",
-    text: "AkyatPH checks each operator's DOT accreditation, mayor's permit, and business registration before their trips go live.",
+    topic: "Who runs the trip",
+    us: "An operator AkyatPH verified: DOT accreditation, mayor's permit, and DTI or SEC registration",
+    them: "Whoever posts in the group",
   },
   {
-    icon: ClipboardCheck,
-    title: "Permits you can follow",
-    text: "Watch your trip's permit move from LGU endorsement to PAMB approval to an assigned guide, live on your booking.",
+    topic: "Permit status",
+    us: "Live on your booking, from LGU endorsement to cleared",
+    them: "Ask the organizer and wait for updates",
   },
   {
-    icon: Ticket,
-    title: "Seats that hold",
-    text: "Your seats are held while you pay, and two hikers can never get the last seat. If the park rejects the permit, you're refunded in full.",
+    topic: "Your seat",
+    us: "Held while you pay; the last seat can't be sold twice",
+    them: "First GCash screenshot wins",
   },
   {
-    icon: HeartPulse,
-    title: "Medical files kept private",
-    text: `Fit-to-climb certificates go only to you and your operator, and are deleted ${MEDICAL_RETENTION_DAYS} days after the climb.`,
+    topic: "If the permit is rejected",
+    us: "The trip is cancelled and you're refunded in full",
+    them: "Up to the organizer",
+  },
+  {
+    topic: "Medical certificate",
+    us: `Seen only by you and your operator, deleted ${MEDICAL_RETENTION_DAYS} days after the climb`,
+    them: "Often sent over chat",
   },
 ];
 
 export default function DiscoverPage() {
   return (
     <main className="flex flex-col pb-20">
-      <section className="relative isolate overflow-hidden bg-primary pt-16 pb-24 text-white md:pt-24 md:pb-28">
-        <Image
-          src="/trails/mt-pulag-ambangeg.jpg"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="-z-10 object-cover opacity-45"
-        />
-        <div
-          className="absolute inset-0 -z-10 bg-gradient-to-b from-[#012d1d]/40 via-[#012d1d]/50 to-primary"
-          aria-hidden
-        />
+      <section className="relative isolate overflow-hidden bg-primary pt-10 pb-20 text-white md:pt-24 md:pb-28">
+        <HeroSlideshow photos={HERO_PHOTOS} />
         <div className="mx-auto w-full max-w-6xl px-4 md:px-8">
           <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold tracking-[0.06em] uppercase backdrop-blur">
             <BadgeCheck className="size-3.5" aria-hidden />
             Guided climbs by verified operators
           </p>
-          <h1 className="mt-5 max-w-3xl text-4xl leading-[1.1] font-extrabold tracking-tight text-white md:text-6xl">
+          <h1 className="mt-5 max-w-3xl text-4xl leading-[1.1] font-extrabold tracking-tight text-balance text-white md:text-6xl">
             Climb the Philippines with confidence.
           </h1>
-          <p className="mt-4 max-w-2xl text-lg text-white/85">
+          <p className="mt-4 max-w-2xl text-base text-white/85 md:text-lg">
             Find a summit, book a seat with a verified operator, and follow your permit from LGU
             endorsement to cleared, all in one place.
           </p>
@@ -65,26 +69,84 @@ export default function DiscoverPage() {
           <Catalog />
         </Suspense>
 
-        <section className="pt-20">
-          <p className="text-xs font-bold tracking-[0.1em] text-terracotta uppercase">
-            Why AkyatPH
-          </p>
-          <h2 className="mt-1 text-3xl font-bold tracking-tight">
-            Book a climb without the group-chat guesswork
-          </h2>
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {PROMISES.map((p) => (
-              <div
-                key={p.title}
-                className="rounded-card border border-line bg-surface-elevated p-5"
+        <section className="grid gap-8 pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-start">
+          <div>
+            <p className="text-xs font-bold tracking-[0.1em] text-terracotta uppercase">
+              Why AkyatPH
+            </p>
+            <h2 className="mt-1 text-3xl font-bold tracking-tight text-balance">
+              Book a climb without the group-chat guesswork
+            </h2>
+            <p className="mt-3 text-muted">
+              Joining a climb usually means finding an organizer on Facebook, sending a GCash
+              screenshot, and trusting that the permits and guides are sorted. Here, each of those
+              is something you can check.
+            </p>
+          </div>
+
+          {/* Phones: one card per topic. */}
+          <ul className="flex flex-col gap-3 md:hidden">
+            {COMPARE.map((row) => (
+              <li
+                key={row.topic}
+                className="rounded-card border border-line bg-surface-elevated p-4"
               >
-                <span className="flex size-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                  <p.icon className="size-5" aria-hidden />
-                </span>
-                <h3 className="mt-4 text-lg font-semibold">{p.title}</h3>
-                <p className="mt-1 text-sm text-muted">{p.text}</p>
-              </div>
+                <p className="text-xs font-bold tracking-[0.06em] text-muted uppercase">
+                  {row.topic}
+                </p>
+                <p className="mt-2 flex gap-2 text-sm font-medium text-ink">
+                  <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-label="AkyatPH:" />
+                  {row.us}
+                </p>
+                <p className="mt-1.5 flex gap-2 text-sm text-muted">
+                  <X className="mt-0.5 size-4 shrink-0" aria-label="Group-chat joiners:" />
+                  {row.them}
+                </p>
+              </li>
             ))}
+          </ul>
+
+          {/* Wider screens: a side-by-side table. */}
+          <div className="hidden overflow-hidden rounded-card border border-line bg-surface-elevated md:block">
+            <table className="w-full text-left text-sm">
+              <caption className="sr-only">
+                AkyatPH compared with joining through a group chat
+              </caption>
+              <thead className="bg-surface text-xs tracking-[0.06em] text-muted uppercase">
+                <tr>
+                  <th scope="col" className="w-[26%] px-5 py-3 font-bold">
+                    <span className="sr-only">Topic</span>
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-bold text-primary">
+                    AkyatPH
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-bold">
+                    Group-chat joiners
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {COMPARE.map((row) => (
+                  <tr key={row.topic} className="align-top">
+                    <th scope="row" className="px-5 py-4 font-semibold text-ink">
+                      {row.topic}
+                    </th>
+                    <td className="px-5 py-4">
+                      <span className="flex gap-2 font-medium text-ink">
+                        <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                        {row.us}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className="flex gap-2 text-muted">
+                        <X className="mt-0.5 size-4 shrink-0" aria-hidden />
+                        {row.them}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
 
@@ -103,19 +165,11 @@ export default function DiscoverPage() {
           </div>
           <Link
             href="/operator"
-            className="shrink-0 rounded-full bg-white px-6 py-3 font-semibold text-primary transition-colors hover:bg-primary-soft"
+            className="press shrink-0 rounded-full bg-white px-6 py-3 font-semibold text-primary hover:bg-primary-soft"
           >
             Register your operator
           </Link>
         </section>
-
-        <p className="mt-10 flex items-center gap-2 text-sm text-muted">
-          <Lock className="size-4" aria-hidden />
-          Your details are handled under the Data Privacy Act (RA 10173).{" "}
-          <Link href="/privacy" className="font-semibold text-primary hover:underline">
-            Read the privacy notice
-          </Link>
-        </p>
       </div>
     </main>
   );

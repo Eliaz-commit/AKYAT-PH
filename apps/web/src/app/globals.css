@@ -15,6 +15,31 @@
     font-family: var(--font-headline);
     color: var(--color-ink);
   }
+
+  /* Tailwind 4 gives buttons the default arrow; anything clickable should show a hand. */
+  button:not(:disabled),
+  [role="button"],
+  select,
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+
+  /* A keyboard focus ring that shows on white and on the green hero alike: a green
+     outline with a white gap. Inputs keep their own ring. */
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
+  }
+}
+
+/* Pages with a fixed bottom bar on phones (the trail page's booking bar) keep the footer
+   clear of it. */
+@media (width < 64rem) {
+  body:has([data-bottom-bar]) footer {
+    padding-bottom: 5.5rem;
+  }
 }
 
 /* ── Motion ──────────────────────────────────────────────────────────────────
@@ -36,6 +61,16 @@
 @keyframes fade-in {
   from {
     opacity: 0;
+  }
+}
+
+/* The hero photo drifting closer while it shows; ends just after its crossfade out. */
+@keyframes hero-drift {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
   }
 }
 
@@ -68,6 +103,10 @@
     animation: fade-in 200ms var(--ease-out) both;
   }
 
+  .hero-drift {
+    animation: hero-drift 8.5s linear both;
+  }
+
   /* A loading placeholder with a soft light sweeping across. */
   .skeleton {
     position: relative;
@@ -94,5 +133,8 @@
   }
   .skeleton::after {
     display: none;
+  }
+  .hero-drift {
+    animation: none;
   }
 }

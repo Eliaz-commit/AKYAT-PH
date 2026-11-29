@@ -144,7 +144,7 @@ export default function NotificationsScreen() {
             <ThemedText type="smallStrong" themeColor="danger" accessibilityLiveRegion="polite">
               {problem}
             </ThemedText>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => <Row n={item} now={now} onPress={() => open(item)} />}
         ListEmptyComponent={
