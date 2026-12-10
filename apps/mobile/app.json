@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "ph.akyat.app",
       "adaptiveIcon": {
         "backgroundColor": "#1B4332",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

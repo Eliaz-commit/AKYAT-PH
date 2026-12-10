@@ -35,7 +35,7 @@ export default function AnalyticsPage({ searchParams }: PageProps<"/operator/ana
       <PageHeader
         crumbs={[{ href: "/operator", label: "Operator" }, { label: "Analytics" }]}
         title="Analytics"
-        description="How your trips sell, who shows up, and how hikers rate them. A trip counts in the month it starts."
+        description="How your trips sell, how ready hikers are, who shows up, and how they rate them. A trip counts in the month it starts."
       />
       <PageBody className="flex flex-col gap-6">
         <Suspense fallback={<AnalyticsSkeleton />}>
@@ -99,6 +99,11 @@ type Stat = {
   cancelled_bookings: number;
   refunded_php: number;
   expired_holds: number;
+  resolved_holds: number;
+  paid_ever: number;
+  cancelled_after_paying: number;
+  requirements_total: number;
+  requirements_verified: number;
   review_count: number;
   avg_rating: number | null;
 };
@@ -174,6 +179,13 @@ async function Analytics({ searchParams }: Pick<PageProps<"/operator/analytics">
   const rating = reviews ? sum(rows, (r) => (r.avg_rating ?? 0) * r.review_count) / reviews : null;
   const cancellations = sum(rows, (r) => r.cancelled_bookings);
   const refunded = sum(rows, (r) => r.refunded_php);
+  // Called-off trips are left out of cancellations and requirements: the operator cancelled them.
+  const resolvedHolds = sum(rows, (r) => r.resolved_holds);
+  const expiredHolds = sum(rows, (r) => r.expired_holds);
+  const paidEver = sum(live, (r) => r.paid_ever);
+  const cancelledAfterPaying = sum(live, (r) => r.cancelled_after_paying);
+  const requirements = sum(live, (r) => r.requirements_total);
+  const verified = sum(live, (r) => r.requirements_verified);
 
   // ── Months ──
   const starts = rows.map((r) => r.start_date.slice(0, 7)).sort();
@@ -309,6 +321,31 @@ async function Analytics({ searchParams }: Pick<PageProps<"/operator/analytics">
         </Card>
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-3">
+        <RateCard
+          label="Holds that expired"
+          part={expiredHolds}
+          whole={resolvedHolds}
+          detail={`${expiredHolds} of ${plural(resolvedHolds, "hold")} ran out unpaid`}
+          empty="Shows once holds are paid or run out."
+        />
+        <RateCard
+          label="Cancellation rate"
+          part={cancelledAfterPaying}
+          whole={paidEver}
+          detail={`${cancelledAfterPaying} of ${plural(paidEver, "paid booking")} cancelled, called-off trips left out`}
+          empty="Shows once hikers have paid."
+        />
+        <RateCard
+          label="Requirements verified"
+          part={verified}
+          whole={requirements}
+          detail={`${verified} of ${plural(requirements, "item")} for paid hikers`}
+          empty="Shows once hikers have paid."
+          meter
+        />
+      </div>
+
       <Card className="p-5 md:p-6">
         <h2 className="text-xl font-semibold">Bookings value by month</h2>
         <p className="mb-5 text-sm text-muted">
@@ -421,6 +458,47 @@ async function Analytics({ searchParams }: Pick<PageProps<"/operator/analytics">
         </Card>
       </div>
     </>
+  );
+}
+
+/** A share of a whole as a big percentage, or a dash while there's nothing to count. */
+function RateCard({
+  label,
+  part,
+  whole,
+  detail,
+  empty,
+  meter = false,
+}: {
+  label: string;
+  part: number;
+  whole: number;
+  detail: string;
+  empty: string;
+  meter?: boolean;
+}) {
+  return (
+    <Card className="p-5">
+      <Eyebrow>{label}</Eyebrow>
+      {whole > 0 ? (
+        <>
+          <p className="mt-3 font-headline text-4xl font-extrabold text-ink">
+            {Math.round((part / whole) * 100)}%
+          </p>
+          {meter && (
+            <div className="mt-3">
+              <Meter value={part} max={whole} />
+            </div>
+          )}
+          <p className="mt-3 text-sm text-muted">{detail}</p>
+        </>
+      ) : (
+        <>
+          <p className="mt-3 font-headline text-4xl font-extrabold text-muted">—</p>
+          <p className="mt-3 text-sm text-muted">{empty}</p>
+        </>
+      )}
+    </Card>
   );
 }
 

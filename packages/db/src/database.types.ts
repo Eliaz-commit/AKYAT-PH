@@ -47,6 +47,7 @@ export type Database = {
           medical_retention_days: number
           payments_mode: string
         }
+        ComputedFields: never
         Insert: {
           hold_minutes?: number
           id?: boolean
@@ -68,16 +69,17 @@ export type Database = {
           action: string
           actor_id: string | null
           created_at: string
-          detail: Json
+          detail: NonNullable<Json>
           id: number
           subject_id: string | null
           subject_table: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
           created_at?: string
-          detail?: Json
+          detail?: NonNullable<Json>
           id?: never
           subject_id?: string | null
           subject_table: string
@@ -86,7 +88,7 @@ export type Database = {
           action?: string
           actor_id?: string | null
           created_at?: string
-          detail?: Json
+          detail?: NonNullable<Json>
           id?: never
           subject_id?: string | null
           subject_table?: string
@@ -107,6 +109,7 @@ export type Database = {
           blocker_id: string
           created_at: string
         }
+        ComputedFields: never
         Insert: {
           blocked_id: string
           blocker_id?: string
@@ -152,6 +155,7 @@ export type Database = {
           total_php: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           booker_id?: string | null
           cancel_reason?: string | null
@@ -216,6 +220,7 @@ export type Database = {
           status: Database["public"]["Enums"]["clearance_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           file_path?: string | null
@@ -264,7 +269,7 @@ export type Database = {
           end_date: string
           id: string
           inclusions: string[]
-          itinerary: Json
+          itinerary: NonNullable<Json>
           meeting_at: string | null
           meeting_point: string | null
           min_participants: number
@@ -282,13 +287,14 @@ export type Database = {
           trail_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           capacity: number
           created_at?: string
           end_date: string
           id?: string
           inclusions?: string[]
-          itinerary?: Json
+          itinerary?: NonNullable<Json>
           meeting_at?: string | null
           meeting_point?: string | null
           min_participants?: number
@@ -312,7 +318,7 @@ export type Database = {
           end_date?: string
           id?: string
           inclusions?: string[]
-          itinerary?: Json
+          itinerary?: NonNullable<Json>
           meeting_at?: string | null
           meeting_point?: string | null
           min_participants?: number
@@ -368,6 +374,7 @@ export type Database = {
           scientific_name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           about?: string | null
           blooms?: string | null
@@ -402,6 +409,7 @@ export type Database = {
           followee_id: string
           follower_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           followee_id: string
@@ -437,6 +445,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_id: string
@@ -475,6 +484,7 @@ export type Database = {
           group_id: string
           pinned_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expedition_id: string
@@ -526,6 +536,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           about?: string | null
           created_at?: string
@@ -578,6 +589,7 @@ export type Database = {
           phone: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           accreditation_no?: string | null
           app_code?: string | null
@@ -636,6 +648,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -688,6 +701,7 @@ export type Database = {
           role: Database["public"]["Enums"]["operator_member_role"]
           token: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           accepted_by?: string | null
@@ -745,6 +759,7 @@ export type Database = {
           role: Database["public"]["Enums"]["operator_member_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           operator_id: string
@@ -781,6 +796,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           commission_rate?: number
           operator_id: string
@@ -830,6 +846,7 @@ export type Database = {
           verified_at: string | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           business_registration_file?: string | null
           business_registration_no?: string | null
@@ -898,6 +915,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           birthdate: string
           booking_id: string
@@ -944,6 +962,7 @@ export type Database = {
           refunded_at: string | null
           status: Database["public"]["Enums"]["payment_status"]
         }
+        ComputedFields: never
         Insert: {
           amount_php: number
           booking_id: string
@@ -993,6 +1012,7 @@ export type Database = {
           status: Database["public"]["Enums"]["payout_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           commission_php: number
           commission_rate: number
@@ -1059,6 +1079,7 @@ export type Database = {
           permit_id: string
           to_stage: Database["public"]["Enums"]["permit_stage"]
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           created_at?: string
@@ -1107,6 +1128,7 @@ export type Database = {
           stage: Database["public"]["Enums"]["permit_stage"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cleared_at?: string | null
           created_at?: string
@@ -1155,7 +1177,7 @@ export type Database = {
           family: string | null
           id: string
           organ: string
-          other_matches: Json
+          other_matches: NonNullable<Json>
           photo_path: string
           scientific_name: string
           score: number
@@ -1163,13 +1185,14 @@ export type Database = {
           trail_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           common_name?: string | null
           created_at?: string
           family?: string | null
           id?: string
           organ?: string
-          other_matches?: Json
+          other_matches?: NonNullable<Json>
           photo_path: string
           scientific_name: string
           score: number
@@ -1183,7 +1206,7 @@ export type Database = {
           family?: string | null
           id?: string
           organ?: string
-          other_matches?: Json
+          other_matches?: NonNullable<Json>
           photo_path?: string
           scientific_name?: string
           score?: number
@@ -1214,6 +1237,7 @@ export type Database = {
           day: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           day: string
@@ -1245,6 +1269,7 @@ export type Database = {
           id: string
           post_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id?: string
           author_name?: string
@@ -1288,6 +1313,7 @@ export type Database = {
           post_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           post_id: string
@@ -1322,6 +1348,7 @@ export type Database = {
           reason: string
           reporter_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           post_id: string
@@ -1369,6 +1396,7 @@ export type Database = {
           trail_id: string | null
           verified: boolean
         }
+        ComputedFields: never
         Insert: {
           author_id?: string
           author_name?: string
@@ -1448,6 +1476,7 @@ export type Database = {
           show_climbs: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bio?: string | null
           created_at?: string
@@ -1484,6 +1513,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           platform: string
@@ -1527,6 +1557,7 @@ export type Database = {
           trail_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           author_name: string
@@ -1614,6 +1645,7 @@ export type Database = {
           trail_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           trail_id: string
@@ -1645,7 +1677,7 @@ export type Database = {
         Row: {
           created_at: string
           difficulty: number
-          elevation_profile: Json
+          elevation_profile: NonNullable<Json>
           hours_to_summit: string | null
           id: string
           is_published: boolean
@@ -1666,10 +1698,11 @@ export type Database = {
           typical_days: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           difficulty: number
-          elevation_profile?: Json
+          elevation_profile?: NonNullable<Json>
           hours_to_summit?: string | null
           id?: string
           is_published?: boolean
@@ -1693,7 +1726,7 @@ export type Database = {
         Update: {
           created_at?: string
           difficulty?: number
-          elevation_profile?: Json
+          elevation_profile?: NonNullable<Json>
           hours_to_summit?: string | null
           id?: string
           is_published?: boolean
@@ -1727,6 +1760,7 @@ export type Database = {
           sort_order: number
           trail_id: string
         }
+        ComputedFields: never
         Insert: {
           elevation_m?: number | null
           id?: string
@@ -1795,7 +1829,7 @@ export type Database = {
       _create_payout: { Args: { p_expedition_id: string }; Returns: undefined }
       accept_operator_invite: { Args: { p_token: string }; Returns: string }
       account_deletion_blockers: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           label: string
           reason: string
@@ -1855,7 +1889,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      alert_overdue_trips: { Args: never; Returns: number }
+      alert_overdue_trips: { Args: Record<PropertyKey, never>; Returns: number }
       can_manage_booking: { Args: { p_booking_id: string }; Returns: boolean }
       can_manage_expedition: {
         Args: { p_expedition_id: string }
@@ -1902,7 +1936,7 @@ export type Database = {
           end_date: string
           id: string
           inclusions: string[]
-          itinerary: Json
+          itinerary: NonNullable<Json>
           meeting_at: string | null
           meeting_point: string | null
           min_participants: number
@@ -1981,9 +2015,18 @@ export type Database = {
           tokens: string[]
         }[]
       }
-      claim_plant_identification: { Args: never; Returns: boolean }
-      clear_purged_medical_paths: { Args: never; Returns: number }
-      complete_finished_expeditions: { Args: never; Returns: number }
+      claim_plant_identification: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      clear_purged_medical_paths: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      complete_finished_expeditions: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       confirm_booking_payment: {
         Args: {
           p_amount_php: number
@@ -2073,8 +2116,11 @@ export type Database = {
         }
       }
       delete_group: { Args: { p_group: string }; Returns: undefined }
-      delete_my_account: { Args: never; Returns: undefined }
-      expire_holds: { Args: never; Returns: number }
+      delete_my_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      expire_holds: { Args: Record<PropertyKey, never>; Returns: number }
       finish_notification_emails: {
         Args: { p_failed?: string[]; p_sent: string[]; p_skipped?: string[] }
         Returns: undefined
@@ -2109,7 +2155,7 @@ export type Database = {
         }[]
       }
       guide_trips: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           checked_in: number
           end_date: string
@@ -2158,7 +2204,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_blocked_by: { Args: { p_user: string }; Returns: boolean }
       is_group_member: {
         Args: { p_group: string; p_managers_only?: boolean }
@@ -2173,7 +2219,7 @@ export type Database = {
         Args: { p_limit?: number }
         Returns: string[]
       }
-      manila_today: { Args: never; Returns: string }
+      manila_today: { Args: Record<PropertyKey, never>; Returns: string }
       mark_group_returned: {
         Args: { p_expedition: string; p_returned?: boolean }
         Returns: {
@@ -2182,7 +2228,7 @@ export type Database = {
           end_date: string
           id: string
           inclusions: string[]
-          itinerary: Json
+          itinerary: NonNullable<Json>
           meeting_at: string | null
           meeting_point: string | null
           min_participants: number
@@ -2307,8 +2353,11 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      new_booking_reference: { Args: never; Returns: string }
-      new_guide_code: { Args: never; Returns: string }
+      new_booking_reference: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      new_guide_code: { Args: Record<PropertyKey, never>; Returns: string }
       notify: {
         Args: {
           p_body: string
@@ -2369,6 +2418,7 @@ export type Database = {
         Args: { p_from?: string; p_operator_id: string; p_to?: string }
         Returns: {
           avg_rating: number
+          cancelled_after_paying: number
           cancelled_bookings: number
           capacity: number
           checked_in_seats: number
@@ -2377,9 +2427,13 @@ export type Database = {
           expired_holds: number
           gross_php: number
           paid_bookings: number
+          paid_ever: number
           paid_seats: number
           price_php: number
           refunded_php: number
+          requirements_total: number
+          requirements_verified: number
+          resolved_holds: number
           review_count: number
           start_date: string
           status: Database["public"]["Enums"]["expedition_status"]
@@ -2447,9 +2501,18 @@ export type Database = {
         Args: { p_post: string; p_reason: string }
         Returns: undefined
       }
-      request_medical_purge: { Args: never; Returns: number }
-      request_notification_emails: { Args: never; Returns: number }
-      request_notification_pushes: { Args: never; Returns: number }
+      request_medical_purge: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      request_notification_emails: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      request_notification_pushes: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       review_author_name: { Args: { p_full_name: string }; Returns: string }
       review_clearance: {
         Args: {

@@ -2,7 +2,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(14);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
 -- e0…01 owner of A · e0…02 staff of A · e0…03 owner of B · e0…04 hiker 1 · e0…05 hiker 2
@@ -124,6 +124,29 @@ select is(
   (select concat_ws(' | ', status, paid_seats, review_count, coalesce(avg_rating::text, 'none'))
      from public.operator_trip_stats('e1000000-0000-4000-a000-000000000001') where title = 'Stats Called Off'),
   'cancelled | 0 | 0 | none', 'a called-off trip shows with nothing sold'
+);
+
+-- Ahead: 3 holds settled (1 paid, 1 lapsed, 1 paid then cancelled). Its paid booking has 2
+-- participants, so 6 requirement items; staff verify one.
+reset role;
+update public.clearances set status = 'verified'
+ where id = (select c.id from public.clearances c
+               join public.participants p on p.id = c.participant_id
+               join public.bookings b on b.id = p.booking_id
+              where b.expedition_id = 'e3000000-0000-4000-a000-000000000001'
+                and b.status = 'confirmed' and c.kind = 'orientation'
+              limit 1);
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"e0000000-0000-4000-a000-000000000001","role":"authenticated"}';
+select is(
+  (select concat_ws(' | ', resolved_holds, expired_holds, paid_ever, cancelled_after_paying)
+     from public.operator_trip_stats('e1000000-0000-4000-a000-000000000001') where title = 'Stats Ahead'),
+  '3 | 1 | 2 | 1', 'hold expiry and cancellation counts: a lapsed hold is not a cancellation'
+);
+select is(
+  (select concat_ws(' | ', requirements_total, requirements_verified)
+     from public.operator_trip_stats('e1000000-0000-4000-a000-000000000001') where title = 'Stats Ahead'),
+  '6 | 1', 'requirement items count only participants on paid bookings'
 );
 
 -- ── Date range ──────────────────────────────────────────────────────────────
