@@ -45,9 +45,4 @@ export async function requireAdmin(returnTo: string): Promise<CurrentUser> {
   return user;
 }
 
-/** Only same-site relative paths, so a crafted ?next= can't redirect off-site. */
-export function safeNextPath(value: unknown, fallback = "/"): string {
-  if (typeof value !== "string") return fallback;
-  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return fallback;
-  return value;
-}
+export { safeNextPath } from "./safe-next-path";

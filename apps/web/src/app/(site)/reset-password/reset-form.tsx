@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { safeNextPath } from "@/lib/safe-next-path";
 import { Field } from "../login/field";
 import { resetPassword, type ResetState } from "./actions";
 
@@ -10,7 +11,7 @@ const linkButton = "font-semibold text-primary hover:underline disabled:opacity-
 
 export function ResetForm() {
   const params = useSearchParams();
-  const next = safeNext(params.get("next"));
+  const next = safeNextPath(params.get("next"));
   const [state, formAction, pending] = useActionState<ResetState, FormData>(resetPassword, {
     step: "email",
     email: params.get("email") ?? "",
@@ -138,12 +139,4 @@ export function ResetForm() {
       </p>
     </div>
   );
-}
-
-/** Only same-site relative paths, matching safeNextPath on the server. */
-function safeNext(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
-    return "/";
-  }
-  return value;
 }
