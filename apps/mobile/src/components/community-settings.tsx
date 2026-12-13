@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { haptic } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Field, Icon } from '@/components/ui';
+import { Button, Field, Icon } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { supabase } from '@/lib/supabase';
@@ -61,13 +61,7 @@ export function CommunitySettings({
   }
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.row}>
-        <Icon name="account-eye-outline" size={22} color="textHeading" />
-        <ThemedText type="headline" themeColor="textHeading">
-          Your public profile
-        </ThemedText>
-      </View>
+    <View style={styles.content}>
       <ThemedText type="small" themeColor="textSecondary">
         Other hikers see your first name and last initial on your posts. Your phone, email, and
         bookings stay private.
@@ -120,18 +114,17 @@ export function CommunitySettings({
         accessibilityRole="link"
         onPress={() => router.push({ pathname: '/hiker/[id]', params: { id: userId } })}
         style={styles.link}>
-        <ThemedText type="smallStrong" themeColor="accent">
+        <ThemedText type="smallStrong" themeColor="primary">
           See your public profile
         </ThemedText>
-        <Icon name="chevron-right" size={18} color="accent" />
+        <Icon name="chevron-right" size={18} color="primary" />
       </Pressable>
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: Spacing.three },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + 2 },
+  content: { gap: Spacing.three },
   flex: { flex: 1 },
   switchRow: {
     flexDirection: 'row',

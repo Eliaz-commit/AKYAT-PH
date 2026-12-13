@@ -10,6 +10,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedPressable, usePressFeedback } from '@/components/motion';
@@ -50,7 +51,7 @@ const BUTTON_COLORS = {
   accent: { background: 'accent', text: 'onPrimary', border: null },
   outline: { background: 'card', text: 'text', border: 'borderStrong' },
   danger: { background: 'card', text: 'accent', border: 'accent' },
-  link: { background: null, text: 'accent', border: null },
+  link: { background: null, text: 'primary', border: null },
 } as const satisfies Record<
   string,
   { background: ThemeColor | null; text: ThemeColor; border: ThemeColor | null }
@@ -121,7 +122,6 @@ export function Card({
     <View
       style={[
         styles.card,
-        tone === 'card' && Shadow.card,
         {
           backgroundColor: theme[tone],
           borderColor: tone === 'card' ? theme.border : 'transparent',
@@ -144,7 +144,7 @@ const BADGE_COLORS: Record<BadgeTone, [ThemeColor, ThemeColor]> = {
   dark: ['primary', 'onPrimary'],
 };
 
-/** Pill-shaped status tag, in uppercase micro-label type. */
+/** Pill-shaped status tag, in sentence case. */
 export function Badge({
   label,
   tone = 'neutral',
@@ -163,8 +163,8 @@ export function Badge({
     <View style={[styles.badge, { backgroundColor: theme[background] }]}>
       {dot ? <View style={[styles.badgeDot, { backgroundColor: dot }]} /> : null}
       {icon ? <Icon name={icon} size={13} color={text} /> : null}
-      <ThemedText type="label" themeColor={text}>
-        {label.toUpperCase()}
+      <ThemedText type="smallStrong" themeColor={text} style={{ fontSize: 12 }}>
+        {label}
       </ThemedText>
     </View>
   );
@@ -435,25 +435,29 @@ export function BottomBar({ children }: { children: ReactNode }) {
   );
 }
 
-/** App bar for the tab screens: logo, "AkyatPH · <screen>", and an optional right slot. */
+/** The wordmark belongs on Discover. Other tabs lead with the screen title. */
 export function AppHeader({ screen, right }: { screen: string; right?: ReactNode }) {
   const theme = useTheme();
   return (
     <View style={styles.appHeader}>
-      <View style={styles.appHeaderLeft}>
-        <View>
-          <IconTile name="image-filter-hdr" size={40} />
-          <View style={[styles.sun, { backgroundColor: theme.accentBright }]} />
-        </View>
-        <View>
-          <ThemedText type="headline" themeColor="textHeading">
+      {screen === 'Discover' ? (
+        <View style={styles.appHeaderLeft}>
+          <Svg width={36} height={32} viewBox="0 0 40 34" aria-hidden>
+            <Circle cx={30} cy={8} r={4.2} fill="#ED9B40" />
+            <Path
+              fill={theme.primary}
+              d="M1 30 16.1 4q1.6-3 3.4 0L35 30H22c5-8-9-7-5-15-9 8 6 10-3 15Z M26 21l3-5q1.2-2 2.4 0L40 30h-3z"
+            />
+          </Svg>
+          <ThemedText type="headline" themeColor="primary" style={styles.wordmark}>
             AkyatPH
           </ThemedText>
-          <ThemedText type="label" themeColor="textMuted">
-            {screen.toUpperCase()}
-          </ThemedText>
         </View>
-      </View>
+      ) : (
+        <ThemedText type="screenTitle" accessibilityRole="header" style={styles.flexShrink}>
+          {screen}
+        </ThemedText>
+      )}
       {right}
     </View>
   );
@@ -464,7 +468,7 @@ const styles = StyleSheet.create({
   flexShrink: { flexShrink: 1 },
   button: {
     minHeight: 52,
-    borderRadius: Radius.full,
+    borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
@@ -553,15 +557,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: Spacing.two,
+    minHeight: 56,
+    paddingTop: 10,
+    gap: 8,
   },
-  appHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  sun: {
-    position: 'absolute',
-    top: 7,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
+  appHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wordmark: { fontFamily: Type.display.fontFamily, letterSpacing: -1 },
 });

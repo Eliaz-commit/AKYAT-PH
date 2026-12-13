@@ -3,13 +3,13 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Card, Icon } from '@/components/ui';
+import { Icon } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { shortDate } from '@/lib/format';
 import { listPacks, removePack, type PackInfo } from '@/lib/offline';
 
-/** Trails saved on this phone for use without signal, on Profile. */
+/** Trails saved on this phone for use without signal. */
 export function OfflinePacks() {
   const theme = useTheme();
   const [packs, setPacks] = useState<PackInfo[]>([]);
@@ -20,13 +20,7 @@ export function OfflinePacks() {
   );
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.row}>
-        <Icon name="cloud-download-outline" size={22} color="textHeading" />
-        <ThemedText type="headline" themeColor="textHeading">
-          Offline trails
-        </ThemedText>
-      </View>
+    <View style={styles.content}>
       <ThemedText type="small" themeColor="textSecondary">
         {packs.length
           ? 'These open on this phone without signal. Trails of trips you book are saved for you.'
@@ -57,13 +51,12 @@ export function OfflinePacks() {
           </Pressable>
         </View>
       ))}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: Spacing.three },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + 2 },
+  content: { gap: Spacing.three },
   flex: { flex: 1 },
   pack: {
     flexDirection: 'row',

@@ -15,7 +15,7 @@ import { CountUp, PopIn, PressableScale, Skeleton, haptic } from '@/components/m
 import { scientificStyle } from '@/components/plant-result';
 import { ThemedText } from '@/components/themed-text';
 import { AppHeader, Badge, Button, Card, Icon, IconTile } from '@/components/ui';
-import { BottomTabInset, MaxContentWidth, Radius, Shadow, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, PageGutter, Radius, Spacing } from '@/constants/theme';
 import { must, useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -136,7 +136,6 @@ export default function FloraScreen() {
                 onPress={() => router.push('/scan')}
                 style={({ pressed }) => [
                   styles.scanButton,
-                  Shadow.raised,
                   { backgroundColor: theme.primary },
                   pressed && styles.pressed,
                 ]}>
@@ -145,14 +144,7 @@ export default function FloraScreen() {
             }
           />
 
-          <View style={styles.header}>
-            <ThemedText type="title" themeColor="textHeading">
-              My Finds
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Plants you&apos;ve spotted on the trail
-            </ThemedText>
-          </View>
+          <ThemedText type="headline">My finds</ThemedText>
 
           {finds.length > 0 ? (
             <View style={styles.stats}>
@@ -306,12 +298,7 @@ function FindCard({
         accessibilityRole="link"
         accessibilityLabel={name}
         onPress={() => router.push({ pathname: '/find/[id]', params: { id: find.id } })}>
-        <View
-          style={[
-            styles.findCard,
-            Shadow.card,
-            { backgroundColor: theme.card, borderColor: theme.border },
-          ]}>
+        <View>
           <Image
             source={photo ? { uri: photo, cacheKey: find.photo_path } : null}
             style={[styles.findPhoto, { backgroundColor: theme.surfaceLow }]}
@@ -335,17 +322,17 @@ function FindCard({
 
 function Stat({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
   return (
-    <Card style={styles.stat}>
-      <ThemedText type="label" themeColor="textMuted">
-        {label.toUpperCase()}
-      </ThemedText>
+    <View style={styles.stat}>
       <CountUp
         value={value}
         duration={700}
-        type="metric"
-        themeColor={accent ? 'warmText' : 'textHeading'}
+        type="title"
+        themeColor={accent ? 'primary' : 'textHeading'}
       />
-    </Card>
+      <ThemedText type="small" themeColor="textMuted">
+        {label}
+      </ThemedText>
+    </View>
   );
 }
 
@@ -391,11 +378,10 @@ const styles = StyleSheet.create({
   container: { flex: 1, flexDirection: 'row', justifyContent: 'center' },
   safeArea: { flex: 1, maxWidth: MaxContentWidth },
   content: {
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: PageGutter,
     gap: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.four,
   },
-  header: { gap: Spacing.one, marginTop: Spacing.two },
   center: {
     flex: 1,
     alignItems: 'center',
@@ -413,9 +399,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stats: { flexDirection: 'row', gap: Spacing.two },
-  stat: { flex: 1, gap: 2, paddingVertical: 12 },
-  bleed: { marginHorizontal: -Spacing.three, flexGrow: 0 },
-  chips: { paddingHorizontal: Spacing.three, gap: Spacing.two },
+  stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 12 },
+  bleed: { marginHorizontal: -PageGutter, flexGrow: 0 },
+  chips: { paddingHorizontal: PageGutter, gap: Spacing.two },
   chip: { borderRadius: Radius.full, paddingHorizontal: 16, paddingVertical: 9 },
   pending: {
     flexDirection: 'row',
@@ -433,7 +419,6 @@ const styles = StyleSheet.create({
   groupHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three - 4 },
   cell: { width: '48%', flexGrow: 1, maxWidth: '50%' },
-  findCard: { borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  findPhoto: { width: '100%', aspectRatio: 1 },
-  findBody: { padding: Spacing.three - 4, gap: 2 },
+  findPhoto: { borderRadius: Radius.lg, width: '100%', aspectRatio: 1 },
+  findBody: { paddingVertical: Spacing.two, gap: 2 },
 });

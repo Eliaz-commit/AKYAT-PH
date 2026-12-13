@@ -25,6 +25,7 @@ import Animated, {
   withDelay,
   withRepeat,
   withSequence,
+  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -42,6 +43,18 @@ import { useTheme } from '@/hooks/use-theme';
 
 /** A strong ease-out: quick to respond, soft to land. */
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+
+/** Draw a fraction on mount and ease from the current value on subsequent updates. */
+export function useMotionProgress(target: number, duration: number, delay = 0) {
+  const reduce = useReducedMotion();
+  const progress = useSharedValue(reduce ? target : 0);
+  useEffect(() => {
+    progress.set(
+      reduce ? target : withDelay(delay, withTiming(target, { duration, easing: EASE_OUT })),
+    );
+  }, [progress, target, duration, delay, reduce]);
+  return progress;
+}
 
 const PRESS = { duration: 160, easing: EASE_OUT };
 
@@ -263,12 +276,7 @@ export function CountUp({
 
 // ── Controls ────────────────────────────────────────────────────────────────
 
-const THUMB_INSET = 4;
-
-/**
- * Tabs in a pill, with a green thumb that slides to the picked one. Each label's color
- * follows the thumb, so the white text arrives with it rather than ahead of it.
- */
+/** An animated underline indicates the current section. */
 export function Segments<T extends string>({
   options,
   value,
@@ -288,7 +296,7 @@ export function Segments<T extends string>({
   useEffect(() => {
     at.set(withTiming(index, { duration: 280, easing: EASE_OUT }));
   }, [index, at]);
-  const segment = width ? (width - THUMB_INSET * 2) / options.length : 0;
+  const segment = width ? width / options.length : 0;
   const thumb = useAnimatedStyle(() => ({
     width: segment,
     transform: [{ translateX: at.get() * segment }],
@@ -298,11 +306,9 @@ export function Segments<T extends string>({
     <View
       accessibilityRole="tablist"
       onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
-      style={[styles.segments, { backgroundColor: theme.surface }]}>
+      style={[styles.segments, { borderColor: theme.border }]}>
       {segment ? (
-        <Animated.View
-          style={[styles.thumb, thumbShadow, { backgroundColor: theme.primary }, thumb]}
-        />
+        <Animated.View style={[styles.thumb, { backgroundColor: theme.primary }, thumb]} />
       ) : null}
       {options.map((option, i) => {
         const selected = option.key === value;
@@ -325,8 +331,6 @@ export function Segments<T extends string>({
   );
 }
 
-const thumbShadow = { boxShadow: '0 2px 8px -2px rgba(1, 45, 29, 0.35)' } as const;
-
 function SegmentLabel({
   at,
   index,
@@ -338,7 +342,7 @@ function SegmentLabel({
 }) {
   const theme = useTheme();
   const muted = theme.textSecondary;
-  const on = theme.onPrimary;
+  const on = theme.primary;
   const color = useAnimatedStyle(() => {
     // 1 when the thumb sits on this label, 0 once it's a full segment away.
     const near = Math.max(0, 1 - Math.abs(at.get() - index));
@@ -375,7 +379,6 @@ export function HeartButton({
   label: string;
   size?: number;
 }) {
-  const theme = useTheme();
   const reduce = useReducedMotion();
   const pop = useSharedValue(1);
   const press = usePressFeedback();
@@ -396,7 +399,7 @@ export function HeartButton({
             pop.set(
               withSequence(
                 withTiming(1.25, { duration: 120, easing: EASE_OUT }),
-                withTiming(1, { duration: 220, easing: EASE_OUT }),
+                withSpring(1, { stiffness: 360, damping: 18, mass: 0.65 }),
               ),
             );
           }
@@ -409,7 +412,7 @@ export function HeartButton({
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: onPhoto ? 'rgba(255, 255, 255, 0.92)' : theme.surfaceLow,
+          backgroundColor: onPhoto ? 'rgba(255, 255, 255, 0.95)' : 'transparent',
         },
         press.style,
       ]}>
@@ -417,7 +420,7 @@ export function HeartButton({
         <MaterialIcon
           name={saved ? 'heart' : 'heart-outline'}
           size={size * 0.55}
-          color={saved ? 'accent' : 'textHeading'}
+          color={saved ? 'primary' : 'textSecondary'}
         />
       </Animated.View>
     </AnimatedPressable>
@@ -522,19 +525,19 @@ function MaterialIcon({
 
 const styles = StyleSheet.create({
   skeleton: { borderRadius: Radius.lg },
-  segments: { flexDirection: 'row', borderRadius: Radius.full, padding: THUMB_INSET },
+  segments: { flexDirection: 'row', borderBottomWidth: 1 },
   thumb: {
     position: 'absolute',
-    top: THUMB_INSET,
-    bottom: THUMB_INSET,
-    left: THUMB_INSET,
+    height: 2.5,
+    bottom: -1,
+    left: 0,
     borderRadius: Radius.full,
   },
   segment: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
+    minHeight: 44,
     paddingHorizontal: Spacing.one,
   },
   heart: { alignItems: 'center', justifyContent: 'center' },

@@ -9,7 +9,7 @@ import { NotificationBell } from '@/components/notification-bell';
 import { PostCard } from '@/components/post-card';
 import { ThemedText } from '@/components/themed-text';
 import { AppHeader, Avatar, Button, Card, Icon, IconTile, SectionTitle } from '@/components/ui';
-import { BottomTabInset, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, PageGutter, Radius, Spacing } from '@/constants/theme';
 import { useFeed } from '@/hooks/use-feed';
 import { useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
@@ -56,15 +56,6 @@ export default function CommunityScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
           <AppHeader screen="Community" right={<NotificationBell />} />
 
-          <View style={styles.intro}>
-            <ThemedText type="label" themeColor="accent">
-              SUMMIT LOGS · CLUBS · JOINERS
-            </ThemedText>
-            <ThemedText type="display" themeColor="textHeading">
-              The trail, together
-            </ThemedText>
-          </View>
-
           <Segments options={PANES} value={pane} onChange={setPane} />
 
           {pane === 'groups' ? (
@@ -80,12 +71,12 @@ export default function CommunityScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Share a summit log"
                 onPress={() => router.push(userId ? '/post/new' : '/account')}>
-                <Card style={styles.composer}>
+                <Card tone="surfaceLow" style={styles.composer}>
                   <Avatar name={typeof name === 'string' ? name : ''} size={40} />
                   <ThemedText themeColor="textMuted" style={styles.flex}>
                     {userId ? 'Share a summit log…' : 'Sign in to share your climbs'}
                   </ThemedText>
-                  <View style={[styles.camera, { backgroundColor: theme.accent }]}>
+                  <View style={[styles.camera, { backgroundColor: theme.primary }]}>
                     <Icon name="camera-plus-outline" size={20} color="onPrimary" />
                   </View>
                 </Card>
@@ -273,15 +264,20 @@ const styles = StyleSheet.create({
   container: { flex: 1, flexDirection: 'row', justifyContent: 'center' },
   safeArea: { flex: 1, maxWidth: MaxContentWidth },
   content: {
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: PageGutter,
     gap: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.four,
   },
-  intro: { gap: 2, marginTop: Spacing.two },
   flex: { flex: 1 },
   white: { color: '#FFFFFF' },
   center: { textAlign: 'center' },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
+  composer: {
+    borderWidth: 0,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three - 4,
+  },
   camera: {
     width: 40,
     height: 40,

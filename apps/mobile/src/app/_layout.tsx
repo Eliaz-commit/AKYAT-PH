@@ -10,6 +10,7 @@ import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useEffect } from 'react';
 
 import { Colors, Fonts } from '@/constants/theme';
@@ -32,6 +33,7 @@ const navigationTheme = {
 };
 
 export default function RootLayout() {
+  const reduce = useReducedMotion();
   const [loaded, error] = useFonts({
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
@@ -88,6 +90,14 @@ export default function RootLayout() {
               <Stack.Screen name="group/edit" options={{ title: 'Hiking club' }} />
               <Stack.Screen name="guide-trips" options={{ title: 'Guide trips' }} />
               <Stack.Screen name="guide/[id]" options={{ title: '' }} />
+              <Stack.Screen
+                name="settings/index"
+                options={{ title: 'Settings', animation: reduce ? 'none' : 'slide_from_right' }}
+              />
+              <Stack.Screen
+                name="settings/[section]"
+                options={{ title: 'Settings', animation: reduce ? 'none' : 'slide_from_right' }}
+              />
               <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
               <Stack.Screen name="reset-password" options={{ title: 'Reset password' }} />
               <Stack.Screen name="auth/callback" options={{ headerShown: false }} />

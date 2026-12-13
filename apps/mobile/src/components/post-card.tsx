@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
@@ -127,7 +128,7 @@ export function PostCard({
   }
 
   return (
-    <Card style={styles.card}>
+    <Card tone="background" style={styles.card}>
       <View style={styles.head}>
         <Pressable
           accessibilityRole="link"
@@ -188,12 +189,17 @@ export function PostCard({
       ) : null}
 
       {post.photo_paths.length ? (
-        <Pressable accessibilityRole={detail ? undefined : 'link'} disabled={detail} onPress={open}>
-          <Photos paths={post.photo_paths} />
-        </Pressable>
+        <PostPhotos
+          paths={post.photo_paths}
+          open={detail ? undefined : open}
+          signedIn={!!userId}
+          like={() => {
+            if (!liked) void toggleLike();
+          }}
+        />
       ) : null}
 
-      <Pressable disabled={detail} onPress={open} style={styles.bodyPress}>
+      <Pressable disabled={detail} onPress={open}>
         <ThemedText numberOfLines={detail ? undefined : 6}>{post.body}</ThemedText>
       </Pressable>
 
@@ -212,6 +218,74 @@ export function PostCard({
         </PressableScale>
       </View>
     </Card>
+  );
+}
+
+/** A second tap on a photo likes the post. Only the heart button can undo a like. */
+function PostPhotos({
+  paths,
+  open,
+  signedIn,
+  like,
+}: {
+  paths: string[];
+  open?: () => void;
+  signedIn: boolean;
+  like: () => void;
+}) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reduce = useReducedMotion();
+  const burst = useSharedValue(0);
+  const heart = useAnimatedStyle(() => ({
+    opacity: burst.get(),
+    transform: [{ scale: 0.62 + 0.38 * burst.get() }],
+  }));
+  const clearTap = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+  useFocusEffect(useCallback(() => clearTap, [clearTap]));
+
+  function tap() {
+    if (!signedIn) {
+      open?.();
+      return;
+    }
+    if (timer.current === null) {
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        open?.();
+      }, 260);
+      return;
+    }
+    clearTap();
+    like();
+    haptic.tap();
+    if (!reduce) {
+      burst.set(
+        withSequence(
+          withTiming(1, { duration: 160, easing: EASE_OUT }),
+          withDelay(180, withTiming(0, { duration: 220 })),
+        ),
+      );
+    }
+  }
+  return (
+    <Pressable
+      accessibilityRole={open ? 'link' : undefined}
+      accessible={!!open}
+      accessibilityLabel={open ? 'Open post photos' : undefined}
+      accessibilityHint={signedIn ? 'Tap twice to like the post' : undefined}
+      disabled={!open && !signedIn}
+      onPress={tap}>
+      <Photos paths={paths} />
+      <Animated.View
+        pointerEvents="none"
+        aria-hidden
+        style={[StyleSheet.absoluteFill, styles.photoHeart, heart]}>
+        <Icon name="heart" color="onPrimary" size={78} />
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -279,10 +353,10 @@ function LikeButton({
         <Icon
           name={liked ? 'heart' : 'heart-outline'}
           size={22}
-          color={liked ? 'accent' : 'textSecondary'}
+          color={liked ? 'primary' : 'textSecondary'}
         />
       </Animated.View>
-      <ThemedText type="smallStrong" themeColor={liked ? 'accent' : 'textSecondary'}>
+      <ThemedText type="smallStrong" themeColor={liked ? 'primary' : 'textSecondary'}>
         {count || 'Like'}
       </ThemedText>
     </PressableScale>
@@ -290,12 +364,11 @@ function LikeButton({
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 0, gap: Spacing.three - 4, overflow: 'hidden' },
+  card: { borderWidth: 0, borderRadius: 0, padding: 0, gap: Spacing.three - 4, overflow: 'hidden' },
   head: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingHorizontal: Spacing.three,
     paddingTop: Spacing.three,
   },
   author: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
@@ -306,7 +379,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingHorizontal: Spacing.three,
   },
   trail: {
     flexDirection: 'row',
@@ -317,18 +389,23 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     maxWidth: '100%',
   },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  photoHeart: { alignItems: 'center', justifyContent: 'center' },
+  photos: {
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 2,
+  },
   photosOne: { flexWrap: 'nowrap' },
   photo: { backgroundColor: '#1B4332' },
   photoOne: { width: '100%', aspectRatio: 4 / 3 },
   photoHalf: { width: '49.7%', aspectRatio: 1 },
   photoTall: { width: '100%', aspectRatio: 2 },
-  bodyPress: { paddingHorizontal: Spacing.three },
   actions: {
     flexDirection: 'row',
     gap: Spacing.four,
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + 2,
   },
   action: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },

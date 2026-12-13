@@ -19,11 +19,7 @@ export function NotificationBell() {
       accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
       hitSlop={6}
       onPress={() => router.push('/notifications')}
-      style={({ pressed }) => [
-        styles.bell,
-        { backgroundColor: theme.surfaceLow },
-        pressed && styles.pressed,
-      ]}>
+      style={({ pressed }) => [styles.bell, pressed && styles.pressed]}>
       <Icon name={unread ? 'bell-badge-outline' : 'bell-outline'} size={22} color="textHeading" />
       {unread > 0 ? (
         <View

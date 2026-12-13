@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import Animated from 'react-native-reanimated';
 import { Icon } from '@/components/ui';
 
 // Photos for the seeded trails, from the Stitch designs. A cover an admin uploaded to the
@@ -21,11 +22,18 @@ export function trailPhotoUri(path: string) {
   return STORAGE + path.split('/').map(encodeURIComponent).join('/');
 }
 
+export function hasTrailPhoto(trail: { slug: string; photo_path: string | null }) {
+  return !!trail.photo_path || Object.hasOwn(PHOTOS, trail.slug);
+}
+
+export type PhotoStyle = ComponentProps<typeof Animated.View>['style'];
+
 /** A trail's photo filling its frame, with optional overlays (badges, a scrim) on top. */
 export function TrailImage({
   slug,
   photo,
   style,
+  imageStyle,
   scrim,
   children,
 }: {
@@ -33,21 +41,29 @@ export function TrailImage({
   /** The trail's photo_path, when an admin uploaded a cover. */
   photo?: string | null;
   style?: StyleProp<ViewStyle>;
+  imageStyle?: PhotoStyle;
   /** Darken the bottom so white text on the photo stays readable. */
   scrim?: boolean;
   children?: ReactNode;
 }) {
   const source = photo ? { uri: trailPhotoUri(photo) } : PHOTOS[slug];
+  const image = source ? (
+    <Image
+      source={source}
+      style={StyleSheet.absoluteFill}
+      contentFit="cover"
+      transition={150}
+      cachePolicy="memory-disk"
+    />
+  ) : null;
   return (
     <View style={[styles.frame, style]}>
-      {source ? (
-        <Image
-          source={source}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          transition={150}
-          cachePolicy="memory-disk"
-        />
+      {image ? (
+        imageStyle ? (
+          <Animated.View style={[StyleSheet.absoluteFill, imageStyle]}>{image}</Animated.View>
+        ) : (
+          image
+        )
       ) : (
         <LinearGradient
           colors={['#2D6A4F', '#1B4332', '#012D1D']}

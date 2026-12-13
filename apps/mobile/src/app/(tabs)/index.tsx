@@ -1,25 +1,26 @@
-import { manilaToday, toManilaClock } from '@akyatph/schemas';
+import { manilaToday } from '@akyatph/schemas';
 import { difficultyBand, difficultyColors } from '@akyatph/ui-tokens';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
 import Animated, {
-  Extrapolation,
-  interpolate,
+  useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EnterItem, PressableScale, Skeleton, haptic } from '@/components/motion';
@@ -34,10 +35,17 @@ import {
   type TrailSummary,
   type TripSummary,
 } from '@/components/trail-card';
-import { AppHeader, Avatar, Badge, Button, Icon, Notice, type IconName } from '@/components/ui';
-import { BottomTabInset, MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
+import { AppHeader, Badge, Button, Icon, Notice, type IconName } from '@/components/ui';
+import {
+  BottomTabInset,
+  MaxContentWidth,
+  PageGutter,
+  Radius,
+  Spacing,
+  Type,
+} from '@/constants/theme';
 import { must, useLoader } from '@/hooks/use-loader';
-import { TrailImage } from '@/components/trail-image';
+import { TrailImage, hasTrailPhoto } from '@/components/trail-image';
 import { useTheme } from '@/hooks/use-theme';
 import { BOOKING_STATUS } from '@/lib/booking-status';
 import { daysBetween, dateRange } from '@/lib/format';
@@ -70,7 +78,7 @@ async function fetchCatalog(): Promise<{ trails: TrailSummary[]; trips: TripSumm
     await supabase
       .from('trails')
       .select(
-        'id, slug, name, province, municipality, masl, difficulty, typical_days, summary, status, photo_path, expeditions(id, title, start_date, end_date, capacity, seats_taken, price_php, status, operator:operators(name)), reviews(rating)',
+        'id, slug, name, mountain, province, municipality, masl, difficulty, typical_days, summary, status, photo_path, expeditions(id, title, start_date, end_date, capacity, seats_taken, price_php, status, operator:operators(name)), reviews(rating)',
       )
       .eq('is_published', true)
       .order('masl', { ascending: false }),
@@ -142,18 +150,6 @@ async function fetchClimbed(): Promise<Climbed[]> {
   }));
 }
 
-/** "Good morning" in Manila time. */
-function greeting() {
-  const hour = toManilaClock(new Date()).getUTCHours();
-  return hour < 4
-    ? 'Good evening'
-    : hour < 12
-      ? 'Good morning'
-      : hour < 18
-        ? 'Good afternoon'
-        : 'Good evening';
-}
-
 export default function DiscoverScreen() {
   const theme = useTheme();
   const { width } = useWindowDimensions();
@@ -169,12 +165,8 @@ export default function DiscoverScreen() {
       if (userId) reloadNext();
     }, [userId, reloadNext]),
   );
-  // Featured cards ease down to 94% as they slide off the snap point, so the one in
-  // front reads as the one in focus.
-  const carouselX = useSharedValue(0);
-  const onCarousel = useAnimatedScrollHandler((e) => {
-    carouselX.set(e.contentOffset.x);
-  });
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState('');
   const [band, setBand] = useState<Band | 'all'>('all');
   const [province, setProvince] = useState<string | null>(null);
@@ -204,11 +196,10 @@ export default function DiscoverScreen() {
     setProvince(null);
     setHeight(null);
   };
-  const cardWidth = Math.min(width * 0.82, 330);
-  const interval = cardWidth + Spacing.three;
-  const name = session?.user.user_metadata?.full_name;
-  const firstName = typeof name === 'string' ? name.trim().split(/\s+/)[0] : '';
+  const cardWidth = Math.min(width, MaxContentWidth) - PageGutter * 2;
   const nextTrip = userId ? next.data : null;
+  const showFeatured = !filtered && !expanded && all.length > 1;
+  const featured = showFeatured ? featuredTrails(all) : [];
   const picks = userId && !filtered ? recommend(all, climbed.data ?? [], saved.ids) : [];
 
   return (
@@ -226,44 +217,17 @@ export default function DiscoverScreen() {
               }}
             />
           }>
-          <AppHeader
-            screen="Discover"
-            right={
-              <View style={styles.headerRight}>
-                <NotificationBell />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={session ? 'Your profile' : 'Sign in'}
-                  onPress={() => router.navigate('/account')}>
-                  <Avatar name={typeof name === 'string' ? name : ''} size={42} />
-                </Pressable>
-              </View>
-            }
-          />
+          <AppHeader screen="Discover" right={<NotificationBell />} />
+          <ThemedText type="screenTitle" accessibilityRole="header">
+            Discover
+          </ThemedText>
 
-          <EnterItem index={0}>
-            <View style={styles.greeting}>
-              <ThemedText type="label" themeColor="accent">
-                {(firstName ? `${greeting()}, ${firstName}` : greeting()).toUpperCase()}
-              </ThemedText>
-              <ThemedText type="display" themeColor="textHeading">
-                Where&apos;s your next summit?
-              </ThemedText>
-            </View>
-          </EnterItem>
-
-          {nextTrip ? (
-            <EnterItem index={1}>
-              <NextTripCard trip={nextTrip} />
-            </EnterItem>
-          ) : null}
-
-          <View style={[styles.search, { backgroundColor: theme.surface }]}>
+          <View style={[styles.search, { backgroundColor: theme.surfaceLow }]}>
             <Icon name="magnify" size={22} color="primary" />
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Search trails or provinces"
+              placeholder="Search trails or places"
               placeholderTextColor={theme.textMuted}
               autoCorrect={false}
               returnKeyType="search"
@@ -279,80 +243,97 @@ export default function DiscoverScreen() {
                 <Icon name="close-circle" size={20} color="textMuted" />
               </Pressable>
             ) : null}
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={6}
+              accessibilityLabel="Trail filters"
+              accessibilityState={{ expanded: filtersOpen }}
+              onPress={() => setFiltersOpen(!filtersOpen)}
+              style={[styles.filterButton, { borderLeftColor: theme.borderStrong }]}>
+              <Icon name="tune-variant" size={22} color={narrowed ? 'success' : 'textHeading'} />
+            </Pressable>
           </View>
 
-          {provinces.length > 1 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.bleed}
-              contentContainerStyle={styles.chips}>
-              <View
-                style={styles.chipGroup}
-                accessibilityRole="radiogroup"
-                accessibilityLabel="Region">
-                <Chip
-                  label="Anywhere"
-                  icon="map-marker-outline"
-                  selected={!province}
-                  onPress={() => setProvince(null)}
+          {filtersOpen ? (
+            <>
+              {provinces.length > 1 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.bleed}
+                  contentContainerStyle={styles.chips}>
+                  <View
+                    style={styles.chipGroup}
+                    accessibilityRole="radiogroup"
+                    accessibilityLabel="Region">
+                    <Chip
+                      label="Anywhere"
+                      icon="map-marker-outline"
+                      selected={!province}
+                      onPress={() => setProvince(null)}
+                    />
+                    {provinces.map((p) => (
+                      <Chip
+                        key={p}
+                        label={p}
+                        selected={p === province}
+                        onPress={() => setProvince(p === province ? null : p)}
+                      />
+                    ))}
+                  </View>
+                </ScrollView>
+              ) : null}
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.bleed}
+                contentContainerStyle={styles.chips}>
+                <View
+                  style={styles.chipGroup}
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel="Difficulty">
+                  {BANDS.map((b) => (
+                    <Chip
+                      key={b}
+                      label={b === 'all' ? 'All levels' : `${BAND_LABEL[b]} ${BAND_RANGE[b]}`}
+                      icon={b === 'all' ? 'tune-variant' : undefined}
+                      dot={b === 'all' ? undefined : difficultyColors[b]}
+                      selected={b === band}
+                      onPress={() => setBand(b)}
+                    />
+                  ))}
+                </View>
+                <View style={[styles.chipDivider, { backgroundColor: theme.border }]} />
+                <View
+                  style={styles.chipGroup}
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel="Summit height">
+                  {(Object.keys(HEIGHTS) as Height[]).map((h) => (
+                    <Chip
+                      key={h}
+                      label={HEIGHTS[h].label}
+                      icon="elevation-rise"
+                      selected={h === height}
+                      onPress={() => setHeight(h === height ? null : h)}
+                    />
+                  ))}
+                </View>
+              </ScrollView>
+
+              <View style={styles.sectionHead}>
+                <Button label="Clear" variant="link" size="sm" onPress={clearFilters} />
+                <Button
+                  label={'Show ' + trails.length + ' ' + (trails.length === 1 ? 'trail' : 'trails')}
+                  size="sm"
+                  onPress={() => setFiltersOpen(false)}
                 />
-                {provinces.map((p) => (
-                  <Chip
-                    key={p}
-                    label={p}
-                    selected={p === province}
-                    onPress={() => setProvince(p === province ? null : p)}
-                  />
-                ))}
               </View>
-            </ScrollView>
+            </>
           ) : null}
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.bleed}
-            contentContainerStyle={styles.chips}>
-            <View
-              style={styles.chipGroup}
-              accessibilityRole="radiogroup"
-              accessibilityLabel="Difficulty">
-              {BANDS.map((b) => (
-                <Chip
-                  key={b}
-                  label={b === 'all' ? 'All levels' : `${BAND_LABEL[b]} ${BAND_RANGE[b]}`}
-                  icon={b === 'all' ? 'tune-variant' : undefined}
-                  dot={b === 'all' ? undefined : difficultyColors[b]}
-                  selected={b === band}
-                  onPress={() => setBand(b)}
-                />
-              ))}
-            </View>
-            <View style={[styles.chipDivider, { backgroundColor: theme.border }]} />
-            <View
-              style={styles.chipGroup}
-              accessibilityRole="radiogroup"
-              accessibilityLabel="Summit height">
-              {(Object.keys(HEIGHTS) as Height[]).map((h) => (
-                <Chip
-                  key={h}
-                  label={HEIGHTS[h].label}
-                  icon="elevation-rise"
-                  selected={h === height}
-                  onPress={() => setHeight(h === height ? null : h)}
-                />
-              ))}
-            </View>
-          </ScrollView>
-
           {catalog.loading ? (
             <View style={styles.placeholder}>
-              <Skeleton style={styles.skeletonHead} />
-              <View style={styles.skeletonRow}>
-                <Skeleton style={[styles.skeletonCard, { width: cardWidth }]} />
-                <Skeleton style={[styles.skeletonCard, { width: cardWidth }]} />
-              </View>
+              <Skeleton style={styles.skeletonCard} />
               <Skeleton style={styles.skeletonHead} />
               <Skeleton style={styles.skeletonTrip} />
               <Skeleton style={styles.skeletonTrip} />
@@ -363,51 +344,51 @@ export default function DiscoverScreen() {
             </Notice>
           ) : (
             <>
-              <View style={styles.sectionHead}>
-                <View style={styles.sectionLeft}>
-                  <View style={[styles.pulse, { backgroundColor: theme.accent }]} />
+              {showFeatured ? (
+                <Featured key={cardWidth} cards={featured} width={cardWidth} />
+              ) : null}
+              <View>
+                <View style={styles.sectionHead}>
                   <ThemedText type="headline" themeColor="textHeading">
-                    {filtered ? 'Matching summits' : 'Featured summits'}
+                    {filtered
+                      ? 'Matching trails'
+                      : expanded || all.length < 2
+                        ? 'All trails'
+                        : 'More trails'}
                   </ThemedText>
+                  {filtered || all.length > 1 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      hitSlop={10}
+                      onPress={() => {
+                        if (filtered) {
+                          clearFilters();
+                          setExpanded(false);
+                        } else setExpanded(!expanded);
+                      }}>
+                      <ThemedText type="smallStrong" themeColor="primary">
+                        {filtered ? 'Reset' : expanded ? 'Show less' : 'See all'}
+                      </ThemedText>
+                    </Pressable>
+                  ) : null}
                 </View>
-                <ThemedText type="smallStrong" themeColor="accent">
-                  {trails.length} {trails.length === 1 ? 'trail' : 'trails'}
-                </ThemedText>
-              </View>
-              {trails.length ? (
-                <Animated.ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  decelerationRate="fast"
-                  snapToInterval={interval}
-                  onScroll={onCarousel}
-                  scrollEventThrottle={16}
-                  style={styles.bleed}
-                  contentContainerStyle={styles.carousel}>
-                  {trails.map((t, i) => (
-                    <EnterItem key={t.id} index={i}>
-                      <CarouselItem index={i} interval={interval} scrollX={carouselX}>
-                        <TrailCard trail={t} width={cardWidth} />
-                      </CarouselItem>
-                    </EnterItem>
-                  ))}
-                </Animated.ScrollView>
-              ) : filtered ? (
-                <View style={styles.empty}>
+                {trails.length ? (
+                  (showFeatured ? moreTrails(all, featured) : trails).map((t) => (
+                    <TrailCard trail={t} key={t.id} />
+                  ))
+                ) : (
                   <ThemedText themeColor="textSecondary">
-                    No trails match. Try another name or filter.
+                    {filtered ? 'No trails match. Try another name or filter.' : 'No trails yet.'}
                   </ThemedText>
-                  <Button label="Clear filters" variant="link" size="sm" onPress={clearFilters} />
-                </View>
-              ) : (
-                <ThemedText themeColor="textSecondary">No trails yet.</ThemedText>
-              )}
+                )}
+              </View>
+              {nextTrip && !filtered ? <NextTripCard trip={nextTrip} /> : null}
 
               {picks.length ? (
                 <>
                   <View style={styles.sectionHead}>
                     <View style={styles.sectionLeft}>
-                      <Icon name="creation" size={20} color="accent" />
+                      <Icon name="creation" size={20} color="primary" />
                       <ThemedText type="headline" themeColor="textHeading">
                         Picked for you
                       </ThemedText>
@@ -427,14 +408,6 @@ export default function DiscoverScreen() {
                 </>
               ) : null}
 
-              <Notice icon="leaf" title="Medical certificate required">
-                <Badge label="Important" tone="danger" />
-                <ThemedText type="small" themeColor="textSecondary">
-                  Parks check a fit-to-climb medical certificate for every hiker. Upload yours from
-                  your booking after you book. Leave No Trace on every trail.
-                </ThemedText>
-              </Notice>
-
               <View style={styles.sectionHeadStack}>
                 <ThemedText type="headline" themeColor="textHeading">
                   Upcoming departures
@@ -443,6 +416,11 @@ export default function DiscoverScreen() {
                   Guided trips by verified operators, with permits tracked for you
                 </ThemedText>
               </View>
+              {trips.length ? (
+                <Notice icon="medical-bag" title="Medical certificate required">
+                  Upload a fit-to-climb certificate for each hiker from your booking.
+                </Notice>
+              ) : null}
               {trips.length ? (
                 trips.map((trip, i) => (
                   <EnterItem key={trip.id} index={i}>
@@ -462,36 +440,101 @@ export default function DiscoverScreen() {
   );
 }
 
-/** A featured card that settles to full size at the snap point and eases down beside it. */
-function CarouselItem({
+// Keep the first feature and the two quick links on different mountains when possible.
+function featuredTrails(trails: TrailSummary[]) {
+  const photos = trails.filter(hasTrailPhoto);
+  return (photos.length ? photos : trails)
+    .slice()
+    .sort((a, b) => Number(!!b.nextTrip) - Number(!!a.nextTrip) || a.name.localeCompare(b.name))
+    .slice(0, 5);
+}
+
+function moreTrails(trails: TrailSummary[], [first, ...others]: TrailSummary[]) {
+  const remaining = trails.filter((t) => t.id !== first.id);
+  const mountains = new Set([first.mountain]);
+  const picks: TrailSummary[] = [];
+  for (const trail of [...others, ...remaining]) {
+    if (mountains.has(trail.mountain)) continue;
+    picks.push(trail);
+    mountains.add(trail.mountain);
+    if (picks.length === 2) return picks;
+  }
+  return [...new Set([...picks, ...remaining])].slice(0, 2);
+}
+
+function Featured({ cards, width }: { cards: TrailSummary[]; width: number }) {
+  const theme = useTheme();
+  const ref = useRef<ScrollViewInstance>(null);
+  const [page, setPage] = useState(0);
+  const reduce = useReducedMotion();
+  const offset = useSharedValue(0);
+  const last = cards.length - 1;
+  const onScroll = useAnimatedScrollHandler((event) => {
+    offset.set(Math.max(0, Math.min(last * width, event.contentOffset.x)));
+  });
+  useAnimatedReaction(
+    () => Math.round(offset.get() / width),
+    (next, prev) => {
+      if (next !== prev) scheduleOnRN(setPage, next);
+    },
+  );
+  return (
+    <View>
+      <Animated.ScrollView
+        horizontal
+        ref={ref}
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        style={styles.pager}
+        scrollEventThrottle={16}
+        onScroll={onScroll}>
+        {cards.map((trail, index) => (
+          <FeaturedCard key={trail.id} trail={trail} width={width} index={index} offset={offset} />
+        ))}
+      </Animated.ScrollView>
+      {cards.length > 1 ? (
+        <View style={styles.dots}>
+          {cards.map((t, i) => (
+            <Pressable
+              key={t.id}
+              accessibilityRole="button"
+              accessibilityLabel={'Show ' + t.name}
+              accessibilityState={{ selected: i === page }}
+              onPress={() => ref.current?.scrollTo({ x: i * width, animated: !reduce })}
+              style={styles.dotButton}>
+              <View
+                style={{
+                  height: 6,
+                  borderRadius: 4,
+                  width: i === page ? 18 : 6,
+                  backgroundColor: i === page ? theme.primary : theme.borderStrong,
+                }}
+              />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The image trails the swipe slightly. Labels and controls stay fixed to their card. */
+function FeaturedCard({
+  trail,
+  width,
   index,
-  interval,
-  scrollX,
-  children,
+  offset,
 }: {
+  trail: TrailSummary;
+  width: number;
   index: number;
-  interval: number;
-  scrollX: SharedValue<number>;
-  children: ReactNode;
+  offset: SharedValue<number>;
 }) {
   const reduce = useReducedMotion();
-  const focus = useAnimatedStyle(() => {
-    if (reduce) return {};
-    const at = index * interval;
-    return {
-      transform: [
-        {
-          scale: interpolate(
-            scrollX.get(),
-            [at - interval, at, at + interval],
-            [0.94, 1, 0.94],
-            Extrapolation.CLAMP,
-          ),
-        },
-      ],
-    };
-  });
-  return <Animated.View style={focus}>{children}</Animated.View>;
+  const parallax = useAnimatedStyle(() => ({
+    transform: [{ translateX: reduce ? 0 : (offset.get() - index * width) * 0.17 }],
+  }));
+  return <TrailCard trail={trail} width={width} imageStyle={parallax} />;
 }
 
 /** The hiker's next climb: a photo card counting down the days. */
@@ -566,8 +609,8 @@ function PickCard({ pick }: { pick: Pick }) {
           {trail.name}
         </ThemedText>
         <View style={styles.pickReason}>
-          <Icon name="creation" size={14} color="accent" />
-          <ThemedText type="small" themeColor="accent" numberOfLines={1} style={styles.flexShrink}>
+          <Icon name="creation" size={14} color="primary" />
+          <ThemedText type="small" themeColor="primary" numberOfLines={1} style={styles.flexShrink}>
             {pick.reason}
           </ThemedText>
         </View>
@@ -622,19 +665,26 @@ const styles = StyleSheet.create({
   container: { flex: 1, flexDirection: 'row', justifyContent: 'center' },
   safeArea: { flex: 1, maxWidth: MaxContentWidth },
   content: {
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: PageGutter,
     gap: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.four,
   },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },
-  greeting: { gap: 2, marginTop: Spacing.two },
+  pager: { flexGrow: 0, borderRadius: Radius.xl, overflow: 'hidden' },
+  dots: { flexDirection: 'row', justifyContent: 'center', marginBottom: -13 },
+  dotButton: {
+    height: 34,
+    minWidth: 20,
+    paddingHorizontal: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  filterButton: { height: 28, justifyContent: 'center', paddingLeft: 12, borderLeftWidth: 1 },
   flexShrink: { flexShrink: 1 },
   pick: {
     width: 248,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    boxShadow: '0 1px 2px rgba(27, 67, 50, 0.06), 0 4px 14px -4px rgba(27, 67, 50, 0.08)',
   },
   pickPhoto: { height: 116 },
   pickBadge: { padding: Spacing.two },
@@ -675,12 +725,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     minHeight: 52,
   },
-  searchInput: { flex: 1, ...Type.body, paddingVertical: 12 },
-  bleed: { marginHorizontal: -Spacing.three, flexGrow: 0 },
-  chips: { paddingHorizontal: Spacing.three, gap: Spacing.two },
+  searchInput: { flex: 1, minWidth: 0, ...Type.body, paddingVertical: 12 },
+  bleed: { marginHorizontal: -PageGutter, flexGrow: 0 },
+  chips: { paddingHorizontal: PageGutter, gap: Spacing.two },
   chipGroup: { flexDirection: 'row', gap: Spacing.two },
   chipDivider: { width: 1, alignSelf: 'stretch', marginVertical: 6 },
-  empty: { alignItems: 'flex-start', gap: Spacing.one },
+
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -693,9 +743,8 @@ const styles = StyleSheet.create({
   chipOn: { boxShadow: '0 4px 10px -4px rgba(1, 45, 29, 0.5)' },
   placeholder: { gap: Spacing.three, marginTop: Spacing.two },
   skeletonHead: { height: 22, width: '55%', borderRadius: Radius.sm },
-  skeletonRow: { flexDirection: 'row', gap: Spacing.three, overflow: 'hidden' },
-  skeletonCard: { height: 330 },
-  skeletonTrip: { height: 150 },
+  skeletonCard: { height: 228, borderRadius: Radius.xl },
+  skeletonTrip: { height: 72 },
   sectionHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -704,6 +753,6 @@ const styles = StyleSheet.create({
   },
   sectionHeadStack: { gap: 2, marginTop: Spacing.two },
   sectionLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  pulse: { width: 10, height: 10, borderRadius: 5 },
-  carousel: { paddingHorizontal: Spacing.three, gap: Spacing.three, paddingVertical: 8 },
+
+  carousel: { paddingHorizontal: PageGutter, gap: Spacing.three, paddingVertical: 8 },
 });

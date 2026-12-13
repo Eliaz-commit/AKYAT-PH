@@ -3,19 +3,19 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { HeartButton, PressableScale } from '@/components/motion';
-import { RatingSummary } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
-import { TrailImage } from '@/components/trail-image';
+import { TrailImage, type PhotoStyle } from '@/components/trail-image';
 import { Badge, Button, Card, Icon } from '@/components/ui';
-import { Radius, Shadow, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDate, peso, plural, tripLabel } from '@/lib/format';
+import { peso, plural, tripLabel } from '@/lib/format';
 import { useSavedTrails } from '@/lib/saved';
 
 export type TrailSummary = {
   id: string;
   slug: string;
   name: string;
+  mountain: string;
   province: string;
   municipality: string | null;
   masl: number;
@@ -99,89 +99,95 @@ export function AltitudeChip({ value, where }: { value: number; where?: string }
   );
 }
 
-/** Featured summit card: photo, difficulty, altitude, and the next trip. */
-export function TrailCard({ trail, width }: { trail: TrailSummary; width: number }) {
-  const theme = useTheme();
+/** Keep different routes on the same mountain distinguishable. */
+export function routeLabel(trail: { name: string; mountain: string }) {
+  return trail.name.startsWith(trail.mountain + ' ')
+    ? trail.name.slice(trail.mountain.length).trim().replace(/^via /i, '')
+    : '';
+}
+
+export function TrailCard({
+  trail,
+  width,
+  imageStyle,
+}: {
+  trail: TrailSummary;
+  width?: number;
+  imageStyle?: PhotoStyle;
+}) {
   const saved = useSavedTrails();
   const isSaved = saved.ids.has(trail.id);
-  const where = place(trail);
-
+  const theme = useTheme();
+  const open = () => router.push({ pathname: '/trail/[slug]', params: { slug: trail.slug } });
+  const heart = (
+    <HeartButton
+      onPhoto={!!width}
+      saved={isSaved}
+      onPress={() => saved.toggle(trail.id)}
+      label={isSaved ? 'Remove ' + trail.name + ' from saved' : 'Save ' + trail.name}
+    />
+  );
+  const warning =
+    trail.status === 'open' ? null : (
+      <Badge label={trail.status === 'closed' ? 'Closed' : 'Restricted'} tone="warning" />
+    );
+  if (!width)
+    return (
+      <View style={[styles.listRow, { borderBottomColor: theme.border }]}>
+        <PressableScale style={styles.listLink} accessibilityRole="link" onPress={open}>
+          <TrailImage slug={trail.slug} photo={trail.photo_path} style={styles.listPhoto} />
+          <View style={styles.tripText}>
+            <ThemedText type="headlineSm">{trail.name}</ThemedText>
+            <ThemedText type="small" themeColor="textMuted" style={styles.facts}>
+              {trail.masl.toLocaleString('en-PH')} m ·{' '}
+              {BAND_LABEL[difficultyBand(trail.difficulty)]} ·{' '}
+              {trail.typical_days === 1 ? 'Day hike' : trail.typical_days + ' days'}
+            </ThemedText>
+            {warning}
+          </View>
+        </PressableScale>
+        {heart}
+      </View>
+    );
+  const route = routeLabel(trail);
   return (
-    <PressableScale
-      accessibilityRole="link"
-      accessibilityLabel={`${trail.name}, ${where}`}
-      onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trail.slug } })}
-      style={[
-        styles.card,
-        Shadow.card,
-        { width, backgroundColor: theme.card, borderColor: theme.border },
-      ]}>
-      <TrailImage slug={trail.slug} photo={trail.photo_path} style={styles.photo}>
-        <View style={styles.photoTop}>
-          <View style={styles.photoBadges}>
-            <DifficultyBadge difficulty={trail.difficulty} onPhoto />
-            {trail.status !== 'open' ? (
-              <Badge
-                label={trail.status === 'closed' ? 'Closed' : 'Restricted'}
-                tone="accent"
-                icon="alert-outline"
-              />
+    <View style={{ width }}>
+      <PressableScale
+        onPress={open}
+        accessibilityRole="link"
+        accessibilityLabel={trail.name + ', ' + place(trail)}>
+        <TrailImage
+          slug={trail.slug}
+          photo={trail.photo_path}
+          scrim
+          style={styles.photo}
+          imageStyle={imageStyle}>
+          <View style={styles.warning}>{warning}</View>
+          <View style={styles.titleRow}>
+            <View style={styles.tripText}>
+              <ThemedText type="display" themeColor="onPrimary" numberOfLines={2}>
+                {route ? trail.mountain : trail.name}
+              </ThemedText>
+              <View style={styles.operator}>
+                <Icon name="map-marker-outline" size={16} color="onPrimary" />
+                <ThemedText type="small" themeColor="onPrimary" style={styles.shrink}>
+                  {[place(trail), route].filter(Boolean).join(' · ')}
+                </ThemedText>
+              </View>
+            </View>
+            {trail.rating !== null ? (
+              <View style={styles.operator}>
+                <Icon name="star" size={17} color="warm" />
+                <ThemedText type="smallStrong" themeColor="onPrimary">
+                  {trail.rating.toFixed(1)}
+                </ThemedText>
+              </View>
             ) : null}
           </View>
-          <HeartButton
-            onPhoto
-            size={36}
-            saved={isSaved}
-            onPress={() => saved.toggle(trail.id)}
-            label={isSaved ? `Remove ${trail.name} from saved` : `Save ${trail.name}`}
-          />
-        </View>
-        <View style={styles.photoBottom}>
-          <AltitudeChip value={trail.masl} where={where} />
-        </View>
-      </TrailImage>
-      <View style={styles.body}>
-        <View style={styles.titleRow}>
-          <ThemedText
-            type="headline"
-            themeColor="textHeading"
-            numberOfLines={1}
-            style={styles.shrink}>
-            {trail.name}
-          </ThemedText>
-          <RatingSummary rating={trail.rating} count={trail.reviewCount} compact />
-        </View>
-        {trail.summary ? (
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {trail.summary}
-          </ThemedText>
-        ) : null}
-        <View style={[styles.shelf, { backgroundColor: theme.surfaceLow }]}>
-          {trail.nextTrip && trail.fromPrice !== null ? (
-            <>
-              <View>
-                <ThemedText type="small" themeColor="textMuted">
-                  Next trip
-                </ThemedText>
-                <ThemedText type="smallStrong">{formatDate(trail.nextTrip)}</ThemedText>
-              </View>
-              <View style={styles.end}>
-                <ThemedText type="bodyStrong" themeColor="accent">
-                  {peso(trail.fromPrice)}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textMuted">
-                  / person
-                </ThemedText>
-              </View>
-            </>
-          ) : (
-            <ThemedText type="small" themeColor="textMuted">
-              No trips scheduled yet
-            </ThemedText>
-          )}
-        </View>
-      </View>
-    </PressableScale>
+        </TrailImage>
+      </PressableScale>
+      <View style={styles.favorite}>{heart}</View>
+    </View>
   );
 }
 
@@ -212,7 +218,7 @@ export function TripCard({ trip }: { trip: TripSummary }) {
         <View style={styles.tripTop}>
           <TrailImage slug={trip.trail.slug} photo={trip.trail.photo_path} style={styles.thumb} />
           <View style={styles.tripText}>
-            <ThemedText type="label" themeColor="accent">
+            <ThemedText type="label" themeColor="primary">
               {tripLabel(trip.start_date, trip.end_date).toUpperCase()}
             </ThemedText>
             <ThemedText type="headlineSm" themeColor="textHeading" numberOfLines={2}>
@@ -225,7 +231,7 @@ export function TripCard({ trip }: { trip: TripSummary }) {
               </ThemedText>
             </View>
           </View>
-          <ThemedText type="price" themeColor="accent">
+          <ThemedText type="price" themeColor="textHeading">
             {peso(trip.price_php)}
           </ThemedText>
         </View>
@@ -250,27 +256,18 @@ export function TripCard({ trip }: { trip: TripSummary }) {
 
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
-  card: {
-    borderRadius: Radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  photo: { height: 204 },
-  photoTop: {
+  listRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: Spacing.two,
-    padding: Spacing.three - 4,
+    alignItems: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 12,
   },
-  photoBadges: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  photoBottom: {
-    position: 'absolute',
-    left: Spacing.three - 4,
-    right: Spacing.three - 4,
-    bottom: Spacing.three - 4,
-    flexDirection: 'row',
-  },
+  listLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  listPhoto: { width: 72, height: 72, borderRadius: 15 },
+  facts: { fontSize: 12 },
+  photo: { height: 228, borderRadius: Radius.xl, justifyContent: 'flex-end', padding: 19 },
+  warning: { position: 'absolute', left: 14, top: 14 },
+  favorite: { position: 'absolute', right: 14, top: 14 },
   photoBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -292,23 +289,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  body: { padding: Spacing.three, gap: 6 },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-  },
-  shelf: {
-    marginTop: Spacing.two,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.three - 4,
-    paddingVertical: Spacing.two + 2,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  end: { alignItems: 'flex-end' },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   trip: { gap: Spacing.three },
   tripTop: { flexDirection: 'row', gap: Spacing.three - 4, alignItems: 'flex-start' },
   thumb: { width: 56, height: 56, borderRadius: Radius.md },

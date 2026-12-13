@@ -1,15 +1,14 @@
-import { difficultyBand, difficultyColors } from '@akyatph/ui-tokens';
+import { difficultyBand } from '@akyatph/ui-tokens';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Linking,
   Pressable,
   RefreshControl,
-  ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -29,15 +28,16 @@ import { PostCard } from '@/components/post-card';
 import {
   CountUp,
   DrawnCheck,
-  EnterItem,
+  Segments,
   PressableScale,
   HeartButton,
   haptic,
   ScrollReveal,
+  useMotionProgress,
 } from '@/components/motion';
 import { RatingSummary, Stars } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
-import { BAND_LABEL, SeatsBadge, masl, place } from '@/components/trail-card';
+import { BAND_LABEL, SeatsBadge, routeLabel, place } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
 import {
   Avatar,
@@ -50,7 +50,7 @@ import {
   SectionTitle,
   type IconName,
 } from '@/components/ui';
-import { Fonts, MaxContentWidth, Radius, Shadow, Spacing } from '@/constants/theme';
+import { Fonts, MaxContentWidth, PageGutter, Radius, Spacing } from '@/constants/theme';
 import { useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -121,8 +121,10 @@ export default function TrailScreen() {
   const logs = useFeed(data ? { trailId: data.trail.id } : null, userId);
   const reduce = useReducedMotion();
   const { height: viewport } = useWindowDimensions();
-  const headerHeight = useHeaderHeight();
-  const heroHeight = 300 + insets.top;
+  const headerHeight = insets.top + 58;
+  const heroHeight = 258 + insets.top;
+  const scroll = useRef<ScrollViewInstance>(null);
+  const [section, setSection] = useState<'overview' | 'dates' | 'reviews'>('overview');
 
   // The photo stretches when the page is pulled down and drifts at half speed when it
   // scrolls up; a green bar with the trail's name fades in as the photo leaves.
@@ -130,6 +132,13 @@ export default function TrailScreen() {
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.set(e.contentOffset.y);
   });
+  const reveal = useMotionProgress(data ? 1 : 0, 440);
+  const photoMotion = useAnimatedStyle(() => ({
+    opacity: 0.72 + 0.28 * reveal.get(),
+    transform: [{ scale: 0.94 + 0.06 * reveal.get() }],
+    borderRadius: (1 - reveal.get()) * Radius.xl,
+    overflow: 'hidden',
+  }));
   const heroMotion = useAnimatedStyle(() => {
     const y = scrollY.get();
     if (reduce) return {};
@@ -137,15 +146,12 @@ export default function TrailScreen() {
       ? { transform: [{ translateY: y / 2 }, { scale: 1 - y / heroHeight }] }
       : { transform: [{ translateY: y * 0.45 }] };
   });
-  const heroTextMotion = useAnimatedStyle(() => ({
-    opacity: interpolate(scrollY.get(), [0, heroHeight * 0.45], [1, 0], Extrapolation.CLAMP),
-  }));
   const barFrom = heroHeight - headerHeight - 90;
   const barMotion = useAnimatedStyle(() => ({
     opacity: interpolate(scrollY.get(), [barFrom, barFrom + 60], [0, 1], Extrapolation.CLAMP),
   }));
   const barTitleMotion = useAnimatedStyle(() => {
-    const t = interpolate(scrollY.get(), [barFrom + 30, barFrom + 90], [0, 1], Extrapolation.CLAMP);
+    const t = interpolate(scrollY.get(), [barFrom, barFrom + 60], [0, 1], Extrapolation.CLAMP);
     return { opacity: t, transform: [{ translateY: reduce ? 0 : (1 - t) * 8 }] };
   });
 
@@ -168,8 +174,8 @@ export default function TrailScreen() {
 
   const { trail, trips, reviews, trailRating, operatorRating } = data;
   const band = difficultyBand(trail.difficulty);
-  const trip =
-    trips.find((t) => t.id === picked) ?? trips.find((t) => t.capacity > t.seats_taken) ?? null;
+  const available = trips.filter((t) => t.seats_taken < t.capacity);
+  const trip = available.find((t) => t.id === picked) ?? available[0] ?? null;
   const seatsLeft = trip ? trip.capacity - trip.seats_taken : 0;
   const itinerary = trip ? parseItinerary(trip.itinerary) : [];
   const days = [...new Set(itinerary.map((s) => s.day))].sort((a, b) => a - b);
@@ -180,40 +186,29 @@ export default function TrailScreen() {
     trail.hours_to_summit ? `${trail.hours_to_summit} hrs` : null,
   ].filter(Boolean);
 
-  const stats: { icon: IconName; label: string; value: string; dot?: string }[] = [
+  const route = routeLabel(trail);
+  const stats: { icon: IconName; label: string; value: string }[] = [
     {
-      icon: 'signal-cellular-2',
-      label: 'Difficulty',
-      value: `${BAND_LABEL[band]} ${trail.difficulty}/9`,
-      dot: difficultyColors[band],
+      icon: 'image-filter-hdr',
+      label: 'Elevation',
+      value: trail.masl.toLocaleString('en-PH') + ' m',
     },
-    { icon: 'triangle-outline', label: 'Elevation', value: masl(trail.masl) },
-    ...(climb
-      ? [
-          {
-            icon: 'trending-up' as const,
-            label: 'Elevation gain',
-            value: `+${climb.gain.toLocaleString('en-PH')} m`,
-          },
-        ]
-      : []),
-    {
-      icon: 'calendar-range',
-      label: 'Duration',
-      value: trail.typical_days === 1 ? 'Day hike' : `${trail.typical_days} days`,
-    },
-    ...(toSummit.length
-      ? [{ icon: 'clock-outline' as const, label: 'To summit', value: toSummit.join(' · ') }]
-      : []),
-    ...(trail.trail_class
-      ? [{ icon: 'stairs-up' as const, label: 'Trail class', value: trail.trail_class }]
-      : []),
+    { icon: 'clock-outline', label: 'Duration', value: plural(trail.typical_days, 'day') },
+    { icon: 'signal-cellular-2', label: 'Difficulty', value: BAND_LABEL[band] },
   ];
+  const fromPrice = available.length ? Math.min(...available.map((t) => t.price_php)) : null;
+  const details = [
+    'Difficulty ' + trail.difficulty + '/9',
+    trail.trail_class ? 'Class ' + trail.trail_class : null,
+    climb ? '+' + climb.gain.toLocaleString('en-PH') + ' m gain' : null,
+    toSummit.length ? toSummit.join(' · ') + ' to summit' : null,
+  ].filter(Boolean);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Stack.Screen options={{ title: '', headerTransparent: true, headerTintColor: '#FFFFFF' }} />
+      <Stack.Screen options={{ headerShown: false }} />
       <Animated.ScrollView
+        ref={scroll}
         style={styles.scroll}
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -231,82 +226,64 @@ export default function TrailScreen() {
           <TrailImage
             slug={trail.slug}
             photo={trail.photo_path}
-            scrim
-            style={StyleSheet.absoluteFill}>
+            style={StyleSheet.absoluteFill}
+            imageStyle={photoMotion}>
             <LinearGradient
               colors={['rgba(0, 0, 0, 0.35)', 'rgba(0, 0, 0, 0)']}
               style={[styles.topScrim, { height: insets.top + 56 }]}
             />
           </TrailImage>
-          <Animated.View style={[styles.heroText, heroTextMotion]}>
-            <View style={styles.heroTitle}>
-              <Badge
-                label={tripLabelFor(trail.typical_days)}
-                tone="accent"
-                icon="image-filter-hdr"
-              />
-              <ThemedText type="display" style={styles.white}>
-                {trail.name}
-              </ThemedText>
+        </Animated.View>
+        <View style={[styles.sheet, { backgroundColor: theme.background }]}>
+          <View style={styles.content}>
+            <View style={{ gap: 5 }}>
+              <View style={styles.spread}>
+                <ThemedText type="display" style={styles.flex} accessibilityRole="header">
+                  {route ? trail.mountain : trail.name}
+                </ThemedText>
+                <RatingSummary {...trailRating} compact />
+              </View>
               <View style={styles.row}>
-                <Icon name="map-marker-outline" size={16} color="onPrimary" />
-                <ThemedText type="small" style={styles.whiteSoft}>
-                  {place(trail)} · {masl(trail.masl)}
+                <Icon name="map-marker-outline" size={16} color="textMuted" />
+                <ThemedText type="small" themeColor="textMuted" style={styles.flex}>
+                  {[place(trail), route].filter(Boolean).join(' · ')}
                 </ThemedText>
               </View>
             </View>
-            <HeartButton
-              onPhoto
-              size={46}
-              saved={saved.ids.has(trail.id)}
-              onPress={() => saved.toggle(trail.id)}
-              label={
-                saved.ids.has(trail.id) ? `Remove ${trail.name} from saved` : `Save ${trail.name}`
-              }
-            />
-          </Animated.View>
-        </Animated.View>
-
-        <View style={[styles.sheet, { backgroundColor: theme.background }]}>
-          <View style={styles.content}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.bleed}
-              contentContainerStyle={styles.stats}>
+            <View style={styles.stats}>
               {stats.map((s, i) => (
-                <EnterItem key={s.label} index={i}>
-                  <View
-                    style={[
-                      styles.stat,
-                      Shadow.card,
-                      { backgroundColor: theme.card, borderColor: theme.border },
-                    ]}>
-                    {s.dot ? (
-                      <View style={[styles.statDot, { backgroundColor: s.dot }]} />
-                    ) : (
-                      <Icon name={s.icon} size={18} color="primary" />
-                    )}
-                    <View>
-                      <ThemedText type="label" themeColor="textMuted">
-                        {s.label.toUpperCase()}
-                      </ThemedText>
-                      <ThemedText type="smallStrong" themeColor="textHeading">
-                        {s.value}
-                      </ThemedText>
-                    </View>
+                <View
+                  key={s.label}
+                  style={[
+                    styles.stat,
+                    i > 0 && { borderLeftWidth: 1, borderLeftColor: theme.border },
+                  ]}>
+                  <View style={styles.statValue}>
+                    <Icon name={s.icon} size={18} color="primary" />
+                    <ThemedText type="smallStrong" numberOfLines={1} adjustsFontSizeToFit>
+                      {s.value}
+                    </ThemedText>
                   </View>
-                </EnterItem>
+                  <ThemedText type="small" themeColor="textMuted">
+                    {s.label}
+                  </ThemedText>
+                </View>
               ))}
-            </ScrollView>
-
+            </View>
+            <Segments
+              options={[
+                { key: 'overview', label: 'Overview' },
+                { key: 'dates', label: 'Itinerary' },
+                { key: 'reviews', label: 'Reviews' },
+              ]}
+              value={section}
+              onChange={setSection}
+            />
             {offlineSince ? (
               <Notice icon="cloud-off-outline" tone="warning" title="You're offline">
                 {`Showing the copy saved ${shortDate(offlineSince)}. Pull down to refresh when you have signal.`}
               </Notice>
-            ) : (
-              <OfflineToggle data={data} onChanged={reload} />
-            )}
+            ) : null}
 
             {trail.status !== 'open' ? (
               <Notice
@@ -318,308 +295,327 @@ export default function TrailScreen() {
               </Notice>
             ) : null}
 
-            <Notice icon="medical-bag" tone="danger" title="Medical certificate required">
-              Every hiker needs a fit-to-climb certificate before the climb. Upload it from your
-              booking once you&apos;ve booked.
-            </Notice>
+            {section === 'overview' ? (
+              <>
+                {trail.summary ? (
+                  <ThemedText themeColor="textSecondary" style={styles.summary}>
+                    {trail.summary}
+                  </ThemedText>
+                ) : null}
 
-            {trail.summary ? (
-              <Card>
-                <ThemedText type="headlineSm" themeColor="textHeading">
-                  About this trail
+                {profile.length ? (
+                  <ScrollReveal scrollY={scrollY} viewport={viewport}>
+                    {(revealed) => (
+                      <ElevationProfile
+                        points={profile}
+                        waypoints={trail.waypoints}
+                        drawn={revealed}
+                      />
+                    )}
+                  </ScrollReveal>
+                ) : null}
+
+                <ThemedText type="small" themeColor="textSecondary">
+                  {details.join(' · ')}
                 </ThemedText>
-                <ThemedText themeColor="textSecondary">{trail.summary}</ThemedText>
                 {trail.source_url ? (
                   <ThemedText
                     type="smallStrong"
-                    themeColor="success"
+                    themeColor="primary"
                     accessibilityRole="link"
                     onPress={() => Linking.openURL(trail.source_url!)}>
                     Trail facts from PinoyMountaineer ↗
                   </ThemedText>
                 ) : null}
-              </Card>
-            ) : null}
-
-            {profile.length ? (
-              <ScrollReveal scrollY={scrollY} viewport={viewport}>
-                {(revealed) => (
-                  <ElevationProfile points={profile} waypoints={trail.waypoints} drawn={revealed} />
-                )}
-              </ScrollReveal>
-            ) : null}
-
-            {trail.waypoints.length ? (
-              <Card style={styles.route}>
-                <View style={styles.spread}>
-                  <View style={styles.row}>
-                    <Icon name="map-marker-path" size={22} color="textHeading" />
-                    <ThemedText type="headline" themeColor="textHeading">
-                      On the trail
-                    </ThemedText>
-                  </View>
-                  <Badge label={`${trail.waypoints.length} stops`} />
-                </View>
-                {trail.waypoints.map((w, i) => {
-                  const kind = WAYPOINT[w.kind];
-                  const last = i === trail.waypoints.length - 1;
-                  const summit = w.kind === 'summit';
-                  return (
-                    <View key={w.id} style={styles.waypoint}>
-                      <View style={styles.rail}>
-                        <View
-                          style={[
-                            styles.stop,
-                            { backgroundColor: summit ? theme.accent : theme.primarySoft },
-                          ]}>
-                          <Icon
-                            name={kind.icon}
-                            size={16}
-                            color={summit ? 'onPrimary' : 'onPrimarySoft'}
-                          />
-                        </View>
-                        {!last ? (
-                          <View style={[styles.line, { backgroundColor: theme.primarySoft }]} />
-                        ) : null}
-                      </View>
-                      <View style={styles.stopText}>
-                        <ThemedText type="bodyStrong" themeColor="textHeading">
-                          {w.name}
-                        </ThemedText>
-                        <ThemedText type="small" themeColor={summit ? 'accent' : 'textMuted'}>
-                          {[
-                            i === 0 ? `Start · ${kind.label}` : kind.label,
-                            w.km_from_start ? km(w.km_from_start) : null,
-                            w.elevation_m !== null
-                              ? `${w.elevation_m.toLocaleString('en-PH')} m`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
+                {!offlineSince ? <OfflineToggle data={data} onChanged={reload} /> : null}
+                <Notice icon="medical-bag" title="Medical certificate required">
+                  Upload a fit-to-climb certificate for each hiker from your booking.
+                </Notice>
+                {trail.waypoints.length ? (
+                  <Card style={styles.route}>
+                    <View style={styles.spread}>
+                      <View style={styles.row}>
+                        <Icon name="map-marker-path" size={22} color="textHeading" />
+                        <ThemedText type="headline" themeColor="textHeading">
+                          On the trail
                         </ThemedText>
                       </View>
+                      <Badge label={`${trail.waypoints.length} stops`} />
                     </View>
-                  );
-                })}
-              </Card>
-            ) : null}
-
-            <SectionTitle
-              icon="calendar-month-outline"
-              right={
-                trips.length ? (
-                  <ThemedText type="smallStrong" themeColor="accent">
-                    {plural(trips.length, 'trip')}
-                  </ThemedText>
-                ) : undefined
-              }>
-              Choose a departure
-            </SectionTitle>
-            {trips.length === 0 ? (
-              <ThemedText themeColor="textSecondary">
-                No trips are open for booking yet. Pull down to check again.
-              </ThemedText>
-            ) : (
-              trips.map((t) => {
-                const left = t.capacity - t.seats_taken;
-                const full = left <= 0;
-                const selected = t.id === trip?.id;
-                const start = dateParts(t.start_date);
-                return (
-                  <Pressable
-                    key={t.id}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected, disabled: full }}
-                    disabled={full}
-                    onPress={() => {
-                      if (selected) return;
-                      haptic.select();
-                      setPicked(t.id);
-                    }}
-                    style={[
-                      styles.departure,
-                      {
-                        backgroundColor: selected ? theme.surfaceHigh : theme.card,
-                        borderColor: selected ? theme.primary : theme.border,
-                      },
-                      !selected && Shadow.card,
-                      full && styles.full,
-                    ]}>
-                    <View
-                      style={[
-                        styles.dateTile,
-                        { backgroundColor: selected ? theme.primary : theme.surface },
-                      ]}>
-                      <ThemedText
-                        type="label"
-                        themeColor={selected ? 'onPrimary' : 'textSecondary'}>
-                        {start.month.toUpperCase()}
-                      </ThemedText>
-                      <ThemedText
-                        type="headline"
-                        themeColor={selected ? 'onPrimary' : 'textHeading'}>
-                        {String(start.day).padStart(2, '0')}
-                      </ThemedText>
-                    </View>
-                    <View style={styles.departureText}>
-                      <ThemedText
-                        type="bodyStrong"
-                        themeColor="textHeading"
-                        style={full && styles.strike}>
-                        {dateRange(t.start_date, t.end_date)} (
-                        {weekdayRange(t.start_date, t.end_date)})
-                      </ThemedText>
-                      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                        {t.title} · {tripLength(t.start_date, t.end_date)}
-                      </ThemedText>
-                    </View>
-                    <View style={styles.departureEnd}>
-                      <SeatsBadge left={left} />
-                      {selected ? (
-                        <View style={[styles.radio, { backgroundColor: theme.primary }]}>
-                          <DrawnCheck key={t.id} size={16} />
-                        </View>
-                      ) : (
-                        <View
-                          style={[
-                            styles.radio,
-                            styles.radioOff,
-                            { borderColor: theme.borderStrong },
-                          ]}
-                        />
-                      )}
-                    </View>
-                  </Pressable>
-                );
-              })
-            )}
-
-            {trip ? (
-              <>
-                <Card style={styles.operatorCard}>
-                  <View style={styles.row}>
-                    <Avatar name={trip.operator.name} size={48} />
-                    <View style={styles.flex}>
-                      <ThemedText type="headlineSm" themeColor="textHeading">
-                        {trip.operator.name}
-                      </ThemedText>
-                      <ThemedText type="small" themeColor="textMuted">
-                        Tour operator for this trip
-                      </ThemedText>
-                    </View>
-                    <RatingSummary
-                      rating={operatorRating[trip.operator_id]?.rating ?? null}
-                      count={operatorRating[trip.operator_id]?.count ?? 0}
-                      compact
-                    />
-                  </View>
-                  <Badge label="Verified operator" tone="success" icon="check-decagram" />
-                  {trip.meeting_point ? (
-                    <View style={[styles.meeting, { backgroundColor: theme.surfaceLow }]}>
-                      <Icon name="map-marker-radius-outline" size={20} color="primary" />
-                      <View style={styles.flex}>
-                        <ThemedText type="smallStrong">{trip.meeting_point}</ThemedText>
-                        <ThemedText type="small" themeColor="textSecondary">
-                          {trip.meeting_at
-                            ? `Assembly ${meetingTime(trip.meeting_at)}`
-                            : 'Assembly point'}
-                        </ThemedText>
-                      </View>
-                    </View>
-                  ) : null}
-                </Card>
-
-                {days.length ? (
-                  <>
-                    <SectionTitle icon="calendar-text-outline">Day by day</SectionTitle>
-                    {days.map((day, i) => {
-                      const last = i === days.length - 1 && days.length > 1;
+                    {trail.waypoints.map((w, i) => {
+                      const kind = WAYPOINT[w.kind];
+                      const last = i === trail.waypoints.length - 1;
+                      const summit = w.kind === 'summit';
                       return (
-                        <Card key={day} style={styles.day}>
-                          <View style={styles.row}>
+                        <View key={w.id} style={styles.waypoint}>
+                          <View style={styles.rail}>
                             <View
                               style={[
-                                styles.dayNumber,
-                                { backgroundColor: last ? theme.accentBright : theme.primary },
+                                styles.stop,
+                                { backgroundColor: summit ? theme.accent : theme.primarySoft },
                               ]}>
-                              <ThemedText type="smallStrong" themeColor="onPrimary">
-                                {String(day).padStart(2, '0')}
-                              </ThemedText>
+                              <Icon
+                                name={kind.icon}
+                                size={16}
+                                color={summit ? 'onPrimary' : 'onPrimarySoft'}
+                              />
                             </View>
-                            <ThemedText type="headlineSm" themeColor="textHeading">
-                              Day {day}
+                            {!last ? (
+                              <View style={[styles.line, { backgroundColor: theme.primarySoft }]} />
+                            ) : null}
+                          </View>
+                          <View style={styles.stopText}>
+                            <ThemedText type="bodyStrong" themeColor="textHeading">
+                              {w.name}
+                            </ThemedText>
+                            <ThemedText type="small" themeColor={summit ? 'accent' : 'textMuted'}>
+                              {[
+                                i === 0 ? `Start · ${kind.label}` : kind.label,
+                                w.km_from_start ? km(w.km_from_start) : null,
+                                w.elevation_m !== null
+                                  ? `${w.elevation_m.toLocaleString('en-PH')} m`
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
                             </ThemedText>
                           </View>
-                          {itinerary
-                            .filter((s) => s.day === day)
-                            .map((s, j) => (
-                              <View key={j} style={styles.stopRow}>
-                                <View style={[styles.time, { backgroundColor: theme.accentSoft }]}>
-                                  <ThemedText type="label" themeColor="onAccentSoft">
-                                    {s.time || '—'}
-                                  </ThemedText>
-                                </View>
-                                <ThemedText themeColor="textSecondary" style={styles.flex}>
-                                  {s.activity}
-                                </ThemedText>
-                              </View>
-                            ))}
-                        </Card>
+                        </View>
                       );
                     })}
-                  </>
-                ) : null}
-
-                {trip.inclusions.length ? (
-                  <>
-                    <SectionTitle icon="clipboard-check-outline">What&apos;s included</SectionTitle>
-                    <Card>
-                      {trip.inclusions.map((item) => (
-                        <View key={item} style={styles.included}>
-                          <Icon name="check" size={20} color="success" />
-                          <ThemedText style={styles.flex}>{item}</ThemedText>
-                        </View>
-                      ))}
-                    </Card>
-                  </>
+                  </Card>
                 ) : null}
               </>
             ) : null}
+            {section === 'dates' ? (
+              <>
+                <SectionTitle
+                  icon="calendar-month-outline"
+                  right={
+                    trips.length ? (
+                      <ThemedText type="smallStrong" themeColor="accent">
+                        {plural(trips.length, 'trip')}
+                      </ThemedText>
+                    ) : undefined
+                  }>
+                  Choose a departure
+                </SectionTitle>
+                {trips.length === 0 ? (
+                  <ThemedText themeColor="textSecondary">
+                    No trips are open for booking yet. Pull down to check again.
+                  </ThemedText>
+                ) : (
+                  trips.map((t) => {
+                    const left = t.capacity - t.seats_taken;
+                    const full = left <= 0;
+                    const selected = t.id === trip?.id;
+                    const start = dateParts(t.start_date);
+                    return (
+                      <Pressable
+                        key={t.id}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected, disabled: full }}
+                        disabled={full}
+                        onPress={() => {
+                          if (selected) return;
+                          haptic.select();
+                          setPicked(t.id);
+                        }}
+                        style={[
+                          styles.departure,
+                          {
+                            backgroundColor: selected ? theme.surfaceHigh : theme.card,
+                            borderColor: selected ? theme.primary : theme.border,
+                          },
+                          full && styles.full,
+                        ]}>
+                        <View
+                          style={[
+                            styles.dateTile,
+                            { backgroundColor: selected ? theme.primary : theme.surface },
+                          ]}>
+                          <ThemedText
+                            type="label"
+                            themeColor={selected ? 'onPrimary' : 'textSecondary'}>
+                            {start.month.toUpperCase()}
+                          </ThemedText>
+                          <ThemedText
+                            type="headline"
+                            themeColor={selected ? 'onPrimary' : 'textHeading'}>
+                            {String(start.day).padStart(2, '0')}
+                          </ThemedText>
+                        </View>
+                        <View style={styles.departureText}>
+                          <ThemedText
+                            type="bodyStrong"
+                            themeColor="textHeading"
+                            style={full && styles.strike}>
+                            {dateRange(t.start_date, t.end_date)} (
+                            {weekdayRange(t.start_date, t.end_date)})
+                          </ThemedText>
+                          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                            {t.title} · {tripLength(t.start_date, t.end_date)}
+                          </ThemedText>
+                        </View>
+                        <View style={styles.departureEnd}>
+                          <SeatsBadge left={left} />
+                          {selected ? (
+                            <View style={[styles.radio, { backgroundColor: theme.primary }]}>
+                              <DrawnCheck key={t.id} size={16} />
+                            </View>
+                          ) : (
+                            <View
+                              style={[
+                                styles.radio,
+                                styles.radioOff,
+                                { borderColor: theme.borderStrong },
+                              ]}
+                            />
+                          )}
+                        </View>
+                      </Pressable>
+                    );
+                  })
+                )}
 
-            <Reviews reviews={reviews} summary={trailRating} />
+                {trip ? (
+                  <>
+                    <Card style={styles.operatorCard}>
+                      <View style={styles.row}>
+                        <Avatar name={trip.operator.name} size={48} />
+                        <View style={styles.flex}>
+                          <ThemedText type="headlineSm" themeColor="textHeading">
+                            {trip.operator.name}
+                          </ThemedText>
+                          <ThemedText type="small" themeColor="textMuted">
+                            Tour operator for this trip
+                          </ThemedText>
+                        </View>
+                        <RatingSummary
+                          rating={operatorRating[trip.operator_id]?.rating ?? null}
+                          count={operatorRating[trip.operator_id]?.count ?? 0}
+                          compact
+                        />
+                      </View>
+                      <Badge label="Verified operator" tone="success" icon="check-decagram" />
+                      {trip.meeting_point ? (
+                        <View style={[styles.meeting, { backgroundColor: theme.surfaceLow }]}>
+                          <Icon name="map-marker-radius-outline" size={20} color="primary" />
+                          <View style={styles.flex}>
+                            <ThemedText type="smallStrong">{trip.meeting_point}</ThemedText>
+                            <ThemedText type="small" themeColor="textSecondary">
+                              {trip.meeting_at
+                                ? `Assembly ${meetingTime(trip.meeting_at)}`
+                                : 'Assembly point'}
+                            </ThemedText>
+                          </View>
+                        </View>
+                      ) : null}
+                    </Card>
 
-            <SectionTitle
-              icon="image-multiple-outline"
-              right={
-                <ThemedText
-                  type="smallStrong"
-                  themeColor="accent"
-                  accessibilityRole="button"
-                  onPress={() => router.push(userId ? '/post/new' : '/account')}>
-                  Share yours
-                </ThemedText>
-              }>
-              Summit logs
-            </SectionTitle>
-            {logs.posts.length ? (
-              logs.posts
-                .slice(0, 3)
-                .map((post) => (
-                  <PostCard
-                    key={post.id}
-                    post={post}
-                    liked={logs.liked.has(post.id)}
-                    userId={userId}
-                    onChanged={logs.reload}
-                  />
-                ))
-            ) : (
-              <ThemedText themeColor="textSecondary">
-                {logs.loading
-                  ? 'Loading summit logs…'
-                  : 'No summit logs from this trail yet. Climbed it? Share how it went.'}
-              </ThemedText>
-            )}
+                    {days.length ? (
+                      <>
+                        <SectionTitle icon="calendar-text-outline">Day by day</SectionTitle>
+                        {days.map((day, i) => {
+                          const last = i === days.length - 1 && days.length > 1;
+                          return (
+                            <Card key={day} style={styles.day}>
+                              <View style={styles.row}>
+                                <View
+                                  style={[
+                                    styles.dayNumber,
+                                    { backgroundColor: last ? theme.accentBright : theme.primary },
+                                  ]}>
+                                  <ThemedText type="smallStrong" themeColor="onPrimary">
+                                    {String(day).padStart(2, '0')}
+                                  </ThemedText>
+                                </View>
+                                <ThemedText type="headlineSm" themeColor="textHeading">
+                                  Day {day}
+                                </ThemedText>
+                              </View>
+                              {itinerary
+                                .filter((s) => s.day === day)
+                                .map((s, j) => (
+                                  <View key={j} style={styles.stopRow}>
+                                    <View
+                                      style={[styles.time, { backgroundColor: theme.accentSoft }]}>
+                                      <ThemedText type="label" themeColor="onAccentSoft">
+                                        {s.time || '—'}
+                                      </ThemedText>
+                                    </View>
+                                    <ThemedText themeColor="textSecondary" style={styles.flex}>
+                                      {s.activity}
+                                    </ThemedText>
+                                  </View>
+                                ))}
+                            </Card>
+                          );
+                        })}
+                      </>
+                    ) : null}
+
+                    {trip.inclusions.length ? (
+                      <>
+                        <SectionTitle icon="clipboard-check-outline">
+                          What&apos;s included
+                        </SectionTitle>
+                        <Card>
+                          {trip.inclusions.map((item) => (
+                            <View key={item} style={styles.included}>
+                              <Icon name="check" size={20} color="success" />
+                              <ThemedText style={styles.flex}>{item}</ThemedText>
+                            </View>
+                          ))}
+                        </Card>
+                      </>
+                    ) : null}
+                  </>
+                ) : null}
+
+                <Notice icon="medical-bag" title="Medical certificate required">
+                  Upload a fit-to-climb certificate for each hiker from your booking.
+                </Notice>
+              </>
+            ) : null}
+            {section === 'reviews' ? (
+              <>
+                <Reviews reviews={reviews} summary={trailRating} />
+
+                <SectionTitle
+                  icon="image-multiple-outline"
+                  right={
+                    <ThemedText
+                      type="smallStrong"
+                      themeColor="accent"
+                      accessibilityRole="button"
+                      onPress={() => router.push(userId ? '/post/new' : '/account')}>
+                      Share yours
+                    </ThemedText>
+                  }>
+                  Summit logs
+                </SectionTitle>
+                {logs.posts.length ? (
+                  logs.posts
+                    .slice(0, 3)
+                    .map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        liked={logs.liked.has(post.id)}
+                        userId={userId}
+                        onChanged={logs.reload}
+                      />
+                    ))
+                ) : (
+                  <ThemedText themeColor="textSecondary">
+                    {logs.loading
+                      ? 'Loading summit logs…'
+                      : 'No summit logs from this trail yet. Climbed it? Share how it went.'}
+                  </ThemedText>
+                )}
+              </>
+            ) : null}
           </View>
         </View>
       </Animated.ScrollView>
@@ -636,45 +632,74 @@ export default function TrailScreen() {
         </Animated.Text>
       </Animated.View>
 
+      <View style={[styles.actions, { top: insets.top + 8 }]} pointerEvents="box-none">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={[styles.back, { backgroundColor: theme.card }]}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+          <Icon name="arrow-left" size={22} />
+        </Pressable>
+        <HeartButton
+          onPhoto
+          size={42}
+          saved={saved.ids.has(trail.id)}
+          onPress={() => saved.toggle(trail.id)}
+          label={
+            saved.ids.has(trail.id) ? 'Remove ' + trail.name + ' from saved' : 'Save ' + trail.name
+          }
+        />
+      </View>
       <BottomBar>
         <View style={styles.flex}>
-          <ThemedText type="label" themeColor="textMuted">
-            PRICE PER HIKER
-          </ThemedText>
-          {trip ? (
+          {trip && fromPrice !== null ? (
             <>
+              <ThemedText type="small" themeColor="textMuted">
+                {section === 'dates' ? plural(seatsLeft, 'seat') + ' left' : 'From'}
+              </ThemedText>
               <View style={styles.priceRow}>
                 <CountUp
-                  value={trip.price_php}
+                  value={section === 'dates' ? trip.price_php : fromPrice}
                   format={peso}
-                  duration={500}
-                  type="metric"
+                  duration={350}
+                  type="price"
                   themeColor="textHeading"
                 />
                 <ThemedText type="small" themeColor="textMuted">
-                  / person
+                  / hiker
                 </ThemedText>
               </View>
-              <ThemedText type="small" themeColor="textSecondary">
-                {plural(seatsLeft, 'seat')} left
-              </ThemedText>
             </>
           ) : (
-            <ThemedText type="bodyStrong" themeColor="textSecondary">
-              No open trips yet
+            <ThemedText type="smallStrong" themeColor="textSecondary">
+              {trips.length ? 'Fully booked' : 'No open trips yet'}
             </ThemedText>
           )}
         </View>
-        <Button
-          label="Book now"
-          variant="accent"
-          iconRight="calendar-check"
-          disabled={!trip || seatsLeft <= 0}
-          onPress={() =>
-            trip &&
-            router.push({ pathname: '/book/[expeditionId]', params: { expeditionId: trip.id } })
-          }
-        />
+        {section === 'dates' ? (
+          <Button
+            label="Book now"
+            disabled={!trip || seatsLeft <= 0}
+            style={styles.cta}
+            onPress={() =>
+              trip &&
+              router.push({ pathname: '/book/[expeditionId]', params: { expeditionId: trip.id } })
+            }
+          />
+        ) : (
+          <Button
+            label="View dates"
+            style={styles.cta}
+            disabled={!trips.length}
+            onPress={() => {
+              setSection('dates');
+              scroll.current?.scrollTo({
+                y: heroHeight - headerHeight - Spacing.four,
+                animated: !reduce,
+              });
+            }}
+          />
+        )}
       </BottomBar>
     </View>
   );
@@ -774,10 +799,6 @@ function OfflineToggle({
   );
 }
 
-function tripLabelFor(days: number) {
-  return days === 1 ? 'Day hike' : `${days}-day climb`;
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center' },
   scroll: { width: '100%' },
@@ -785,16 +806,16 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   hero: { width: '100%', overflow: 'hidden', backgroundColor: '#1B4332' },
   topScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
-  heroText: {
+  actions: {
     position: 'absolute',
-    left: Spacing.three,
-    right: Spacing.three,
-    bottom: Spacing.four + Spacing.four,
+    left: 18,
+    right: 18,
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.three,
+    justifyContent: 'space-between',
   },
-  heroTitle: { flex: 1, gap: Spacing.two },
+  back: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  summary: { fontSize: 14, lineHeight: 22 },
+  cta: { width: '46%', paddingHorizontal: 10 },
   sheet: {
     width: '100%',
     alignItems: 'center',
@@ -840,26 +861,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioOff: { borderWidth: 2 },
-  white: { color: '#FFFFFF' },
-  whiteSoft: { color: 'rgba(255, 255, 255, 0.92)' },
-  content: {
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    padding: Spacing.three,
-    gap: Spacing.three,
-  },
-  bleed: { marginHorizontal: -Spacing.three, flexGrow: 0 },
-  stats: { paddingHorizontal: Spacing.three, gap: Spacing.two, paddingVertical: 4 },
-  stat: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two + 2,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  statDot: { width: 10, height: 10, borderRadius: 5, marginHorizontal: 4 },
+  content: { width: '100%', maxWidth: MaxContentWidth, padding: PageGutter, gap: 16 },
+  stats: { flexDirection: 'row', marginTop: 6 },
+  stat: { flex: 1, alignItems: 'center', gap: 4 },
+  statValue: { flexDirection: 'row', gap: 5, alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   flex: { flex: 1 },
@@ -914,6 +919,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   included: { flexDirection: 'row', gap: Spacing.three - 4, alignItems: 'flex-start' },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 4 },
   reply: { borderRadius: Radius.md, padding: Spacing.three - 4, gap: 2, marginTop: Spacing.one },
 });

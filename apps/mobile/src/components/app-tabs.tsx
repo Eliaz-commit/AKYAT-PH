@@ -1,19 +1,20 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { Colors } from '@/constants/theme';
+import { Colors, hasNativeBar } from '@/constants/theme';
+import FloatingTabs from './floating-tabs';
 
 export default function AppTabs() {
+  if (!hasNativeBar) return <FloatingTabs />;
   return (
-    // A solid white bar, as in Stitch. Left transparent, iOS shows content through it
-    // whenever it can't tell the screen's scroll view is away from the bottom edge.
+    // Let iOS draw its floating bar with the system symbols.
     <NativeTabs
       disableTransparentOnScrollEdge
       backgroundColor={Colors.card}
       shadowColor={Colors.border}
       indicatorColor={Colors.primarySoft}
       tintColor={Colors.primary}
-      iconColor={{ default: Colors.textMuted, selected: Colors.primary }}
-      labelStyle={{ default: { color: Colors.textMuted }, selected: { color: Colors.primary } }}>
+      iconColor={{ default: '#14151A', selected: Colors.primary }}
+      labelStyle={{ default: { color: '#14151A' }, selected: { color: Colors.primary } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Discover</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="mountain.2" md="landscape" />

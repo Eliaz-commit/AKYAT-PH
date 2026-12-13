@@ -1,4 +1,4 @@
-import { profileInputSchema, signInSchema, signUpSchema } from '@akyatph/schemas';
+import { manilaToday, signInSchema, signUpSchema } from '@akyatph/schemas';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -9,52 +9,43 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleButton } from '@/components/google-button';
 import {
   EnterItem,
-  FadeInView,
   HeartButton,
   PressableScale,
   Segments,
   Skeleton,
-  haptic,
+  PopIn,
+  useMotionProgress,
 } from '@/components/motion';
 import { NotificationBell } from '@/components/notification-bell';
-import { BadgeShelf, ClimbStats, ProfileCard } from '@/components/profile-parts';
-import { CommunitySettings } from '@/components/community-settings';
-import { OfflinePacks } from '@/components/offline-packs';
-import { PushSetting } from '@/components/push-setting';
-import { SecuritySettings } from '@/components/security-settings';
+import { ClimbStats, ProfileCard, ProfileLandscape } from '@/components/profile-parts';
 import { ThemedText } from '@/components/themed-text';
-import { DifficultyBadge, masl, place } from '@/components/trail-card';
+import { masl, place } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
+import { AppHeader, Button, Field, Icon, Notice, type IconName } from '@/components/ui';
 import {
-  AppHeader,
-  Badge,
-  Button,
-  Card,
-  Field,
-  Icon,
-  IconTile,
-  Notice,
-  type IconName,
-} from '@/components/ui';
-import { BottomTabInset, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+  BottomTabInset,
+  Colors,
+  MaxContentWidth,
+  PageGutter,
+  Radius,
+  Spacing,
+} from '@/constants/theme';
 import { must, useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
 import { GOOGLE_ENABLED, signInWithGoogle } from '@/lib/auth';
 import { BOOKING_STATUS } from '@/lib/booking-status';
 import { errorMessage } from '@/lib/errors';
 import { badgeProgress, climbTotals } from '@/lib/badges';
-import { daysBetween, formatDate, monthYear, plural, tripLength } from '@/lib/format';
-import { fetchGuideRecords } from '@/lib/guide';
-import { useUnreadNotifications } from '@/lib/notifications';
-import { disablePush } from '@/lib/push';
+import { dateRange, daysBetween, monthYear, plural } from '@/lib/format';
 import { useSavedTrails } from '@/lib/saved';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -77,7 +68,7 @@ export default function AccountScreen() {
             <Profile userId={session.user.id} email={session.user.email ?? ''} />
           ) : (
             <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-              <AppHeader screen="Profile" />
+              <ProfileLandscape />
               {deleted === '1' ? (
                 <Notice icon="check-circle-outline" title="Your account is deleted">
                   Thanks for hiking with AkyatPH.
@@ -96,9 +87,7 @@ async function fetchProfile(userId: string) {
   const [profile, bookings, saved] = await Promise.all([
     supabase
       .from('profiles')
-      .select(
-        'full_name, phone, emergency_contact_name, emergency_contact_phone, email_notifications, created_at, bio, show_climbs',
-      )
+      .select('full_name, phone, emergency_contact_name, emergency_contact_phone, created_at')
       .eq('id', userId)
       .maybeSingle()
       .then(must),
@@ -106,13 +95,13 @@ async function fetchProfile(userId: string) {
     supabase
       .from('bookings')
       .select(
-        'id, status, seats, expedition:expeditions(title, start_date, end_date, trail:trails(name, slug, mountain, region, masl, difficulty, province, municipality, elevation_profile, photo_path))',
+        'id, status, seats, expedition:expeditions(start_date, end_date, trail:trails(name, slug, mountain, region, masl, difficulty, province, municipality, elevation_profile, photo_path))',
       )
       .order('created_at', { ascending: false })
       .then(must),
     supabase
       .from('saved_trails')
-      .select('trail:trails(id, slug, name, masl, difficulty, province, municipality, photo_path)')
+      .select('trail:trails(id, slug, name, masl, province, municipality, photo_path)')
       .order('created_at', { ascending: false })
       .then(must),
   ]);
@@ -122,23 +111,32 @@ async function fetchProfile(userId: string) {
 type Loaded = Awaited<ReturnType<typeof fetchProfile>>;
 type Trip = Loaded['bookings'][number];
 type SavedTrail = Loaded['saved'][number];
-type ListKey = 'upcoming' | 'completed' | 'saved';
+type ListKey = 'saved' | 'hikes' | 'badges';
 
-type ProfileFields = {
-  full_name: string;
-  phone: string;
-  emergency_contact_name: string;
-  emergency_contact_phone: string;
-};
+function ProfileHeader() {
+  return (
+    <AppHeader
+      screen="Profile"
+      right={
+        <View style={styles.row}>
+          <NotificationBell />
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Settings"
+            onPress={() => router.push('/settings')}
+            style={({ pressed }) => [styles.settings, pressed && styles.pressed]}>
+            <Icon name="cog-outline" size={24} color="textHeading" />
+          </Pressable>
+        </View>
+      }
+    />
+  );
+}
 
 function Profile({ userId, email }: { userId: string; email: string }) {
   const saved = useSavedTrails();
   const loader = useLoader(userId, () => fetchProfile(userId));
-  const [list, setList] = useState<ListKey>('upcoming');
-  const [form, setForm] = useState<ProfileFields | null>(null);
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-  const [saving, setSaving] = useState(false);
-
+  const [list, setList] = useState<ListKey>('saved');
   // Come back from a booking to up-to-date trips.
   const { reload } = loader;
   useFocusEffect(
@@ -158,14 +156,14 @@ function Profile({ userId, email }: { userId: string; email: string }) {
         refreshControl={
           <RefreshControl refreshing={loader.refreshing} onRefresh={loader.refresh} />
         }>
-        <AppHeader screen="Profile" right={<NotificationBell />} />
+        <ProfileHeader />
         <ThemedText themeColor="textSecondary">
           Your profile couldn&apos;t load. Pull down to try again.
         </ThemedText>
       </ScrollView>
     ) : (
       <View style={styles.content}>
-        <AppHeader screen="Profile" right={<NotificationBell />} />
+        <ProfileHeader />
         <Skeleton style={styles.skeletonCard} />
         <Skeleton style={styles.skeletonBand} />
         <Skeleton style={styles.skeletonShelf} />
@@ -174,13 +172,20 @@ function Profile({ userId, email }: { userId: string; email: string }) {
   }
 
   const { profile, bookings } = loader.data;
-  const name = profile?.full_name || email;
+  const name = profile?.full_name?.trim() || email.split('@')[0] || 'Hiker';
+  const today = manilaToday();
   const ready =
     !!profile?.phone && !!profile.emergency_contact_name && !!profile.emergency_contact_phone;
   const upcoming = bookings
-    .filter((b) => b.status === 'held' || b.status === 'confirmed' || b.status === 'checked_in')
+    .filter(
+      (b) =>
+        (b.status === 'held' || b.status === 'confirmed' || b.status === 'checked_in') &&
+        b.expedition.end_date >= today,
+    )
     .sort((a, b) => a.expedition.start_date.localeCompare(b.expedition.start_date));
-  const completed = bookings.filter((b) => b.status === 'completed');
+  const completed = bookings
+    .filter((b) => b.status === 'completed')
+    .sort((a, b) => b.expedition.start_date.localeCompare(a.expedition.start_date));
   // Hearts change at once; the list follows them without waiting for a refetch.
   const savedTrails = saved.ready
     ? loader.data.saved.filter((t) => saved.ids.has(t.id))
@@ -198,64 +203,10 @@ function Profile({ userId, email }: { userId: string; email: string }) {
     })),
   );
   const earned = badges.filter((b) => b.earned).length;
-  const shown = list === 'upcoming' ? upcoming : completed;
-
-  const edit = () => {
-    setMessage(null);
-    setForm(
-      form
-        ? null
-        : {
-            full_name: profile?.full_name ?? '',
-            phone: profile?.phone ?? '',
-            emergency_contact_name: profile?.emergency_contact_name ?? '',
-            emergency_contact_phone: profile?.emergency_contact_phone ?? '',
-          },
-    );
-  };
-
-  const set = (field: keyof ProfileFields) => (value: string) => {
-    setForm((f) => (f ? { ...f, [field]: value } : f));
-    setMessage(null);
-  };
-
-  async function save() {
-    if (!form) return;
-    const parsed = profileInputSchema.safeParse({
-      fullName: form.full_name,
-      phone: form.phone.trim() || undefined,
-      emergencyContactName: form.emergency_contact_name.trim() || undefined,
-      emergencyContactPhone: form.emergency_contact_phone.trim() || undefined,
-    });
-    if (!parsed.success) {
-      setMessage({ text: parsed.error.issues[0]?.message ?? 'Check your details.', error: true });
-      return;
-    }
-    setSaving(true);
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        full_name: parsed.data.fullName,
-        phone: parsed.data.phone ?? null,
-        emergency_contact_name: parsed.data.emergencyContactName ?? null,
-        emergency_contact_phone: parsed.data.emergencyContactPhone ?? null,
-      })
-      .eq('id', userId);
-    setSaving(false);
-    if (error) {
-      setMessage({ text: "Your details didn't save. Try again.", error: true });
-      return;
-    }
-    haptic.success();
-    setForm(null);
-    setMessage({ text: 'Saved. New bookings start with these details.', error: false });
-    reload();
-  }
-
   const lists: { key: ListKey; label: string }[] = [
-    { key: 'upcoming', label: `Upcoming (${upcoming.length})` },
-    { key: 'completed', label: `Completed (${completed.length})` },
-    { key: 'saved', label: `Saved (${savedTrails.length})` },
+    { key: 'saved', label: 'Saved' },
+    { key: 'hikes', label: 'Hikes' },
+    { key: 'badges', label: 'Badges' },
   ];
 
   return (
@@ -263,72 +214,36 @@ function Profile({ userId, email }: { userId: string; email: string }) {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={loader.refreshing} onRefresh={loader.refresh} />}>
-      <AppHeader screen="Profile" right={<NotificationBell />} />
+      <ProfileHeader />
 
-      <ProfileCard
-        name={name}
-        email={email}
-        ready={ready}
-        since={profile?.created_at ? monthYear(profile.created_at) : null}
-        earned={earned}>
-        <Button
-          label={form ? 'Close editor' : 'Edit profile'}
-          icon={form ? 'close' : 'pencil-outline'}
-          variant={form ? 'outline' : 'primary'}
-          onPress={edit}
-        />
-        {message ? (
-          <ThemedText type="smallStrong" themeColor={message.error ? 'danger' : 'success'}>
-            {message.text}
-          </ThemedText>
+      <View>
+        <ProfileCard name={name} since={profile?.created_at ? monthYear(profile.created_at) : null}>
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={4}
+            onPress={() => router.push('/settings/personal')}
+            style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+            <Icon name="pencil-outline" color="primary" size={15} />
+            <ThemedText type="smallStrong" themeColor="primary">
+              Edit profile
+            </ThemedText>
+          </Pressable>
+        </ProfileCard>
+        <ClimbStats summits={summits} distance={totals.distance} gain={totals.gain} />
+        {!ready ? (
+          <Pressable
+            accessibilityRole="link"
+            style={styles.reminder}
+            onPress={() => router.push('/settings/personal')}>
+            <Icon name="card-account-details-outline" color="primary" size={20} />
+            <ThemedText type="smallStrong" themeColor="primary" style={styles.flex}>
+              Add contact details for hikes
+            </ThemedText>
+            <Icon name="chevron-right" color="primary" size={18} />
+          </Pressable>
         ) : null}
-      </ProfileCard>
-
-      {form ? (
-        <FadeInView>
-          <Card style={styles.form}>
-            <View style={styles.row}>
-              <Icon name="card-account-details-outline" size={22} color="textHeading" />
-              <ThemedText type="headline" themeColor="textHeading">
-                Your details
-              </ThemedText>
-            </View>
-            <Field
-              label="Full name (as on ID)"
-              value={form.full_name}
-              onChangeText={set('full_name')}
-              autoComplete="name"
-            />
-            <Field
-              label="Mobile number"
-              placeholder="09171234567"
-              value={form.phone}
-              onChangeText={set('phone')}
-              keyboardType="phone-pad"
-              autoComplete="tel"
-            />
-            <Field
-              label="Emergency contact"
-              value={form.emergency_contact_name}
-              onChangeText={set('emergency_contact_name')}
-            />
-            <Field
-              label="Emergency contact number"
-              placeholder="09171234567"
-              value={form.emergency_contact_phone}
-              onChangeText={set('emergency_contact_phone')}
-              keyboardType="phone-pad"
-            />
-            <Button label="Save details" icon="content-save-outline" onPress={save} busy={saving} />
-          </Card>
-        </FadeInView>
-      ) : null}
-
-      <ClimbStats summits={summits} distance={totals.distance} gain={totals.gain} />
-
-      <BadgeShelf badges={badges} />
-
-      <Segments options={lists} value={list} onChange={setList} />
+        <Segments options={lists} value={list} onChange={setList} />
+      </View>
 
       {list === 'saved' ? (
         savedTrails.length ? (
@@ -341,308 +256,142 @@ function Profile({ userId, email }: { userId: string; email: string }) {
           <EmptyList
             icon="heart-outline"
             title="No saved trails yet"
-            body="Tap the heart on a trail to keep it here for later."
+            body="Tap a trail’s heart to save it here."
           />
         )
-      ) : shown.length ? (
-        shown.map((trip, i) => (
-          <EnterItem key={`${list}-${trip.id}`} index={i}>
-            <TripLog trip={trip} />
-          </EnterItem>
-        ))
-      ) : list === 'upcoming' ? (
-        <EmptyList
-          icon="calendar-blank-outline"
-          title="No upcoming climbs"
-          body="Book a departure and it shows up here with its permit status."
-        />
+      ) : list === 'hikes' ? (
+        upcoming.length || completed.length ? (
+          <>
+            <HikeList title="Upcoming" trips={upcoming} />
+            <HikeList title="Completed" trips={completed} />
+          </>
+        ) : (
+          <EmptyList
+            icon="image-filter-hdr"
+            title="No hikes yet"
+            body="Your upcoming and past hikes will appear here."
+          />
+        )
       ) : (
-        <EmptyList
-          icon="flag-checkered"
-          title="No summits yet"
-          body="Trips you finish show up here and count toward your badges."
-        />
+        <View>
+          <ThemedText type="smallStrong" themeColor="textSecondary">
+            {earned} of {badges.length} badges earned
+          </ThemedText>
+          {badges.map((b, index) => (
+            <View key={b.id} style={styles.badgeRow}>
+              <PopIn
+                delay={index * 40}
+                style={[
+                  styles.medal,
+                  { backgroundColor: b.earned ? Colors.primarySoft : Colors.surfaceLow },
+                ]}>
+                <Icon name={b.icon} size={23} color={b.earned ? 'primary' : 'textMuted'} />
+              </PopIn>
+              <View style={styles.savedText}>
+                <ThemedText type="bodyStrong">{b.name}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {b.goal}
+                </ThemedText>
+                {!b.earned && b.need > 1 ? <BadgeProgress fraction={b.have / b.need} /> : null}
+              </View>
+              {b.earned ? (
+                <Icon name="check-circle" size={21} color="primary" />
+              ) : (
+                <ThemedText type="smallStrong" themeColor="textMuted">
+                  {b.have}/{b.need}
+                </ThemedText>
+              )}
+            </View>
+          ))}
+        </View>
       )}
-
-      <NotificationSettings
-        userId={userId}
-        email={email}
-        on={profile?.email_notifications ?? true}
-        onChanged={reload}
-      />
-
-      <CommunitySettings
-        key={profile?.bio ?? ''}
-        userId={userId}
-        bio={profile?.bio ?? null}
-        showClimbs={profile?.show_climbs ?? false}
-        onChanged={reload}
-      />
-
-      <OfflinePacks />
-
-      <SecuritySettings userId={userId} />
-
-      <GuideLink userId={userId} />
-
-      <Button
-        label="Sign out"
-        variant="outline"
-        icon="logout"
-        onPress={async () => {
-          // Stop pushes to this phone first: once signed out, the app can't.
-          await disablePush().catch(() => {});
-          await supabase.auth.signOut();
-        }}
-      />
-      <Button
-        label="Delete account"
-        variant="link"
-        onPress={() => router.push('/delete-account')}
-      />
     </ScrollView>
+  );
+}
+
+function BadgeProgress({ fraction }: { fraction: number }) {
+  const progress = useMotionProgress(fraction, 650, 120);
+  const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
+  return (
+    <View style={styles.track}>
+      <Animated.View style={[styles.fill, fill]} />
+    </View>
   );
 }
 
 /** A saved trail: photo, place, and height, with the heart to unsave it. */
 function SavedRow({ trail, onUnsave }: { trail: SavedTrail; onUnsave: () => void }) {
   return (
-    <PressableScale
-      accessibilityRole="link"
-      accessibilityLabel={`${trail.name}, ${place(trail)}`}
-      onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trail.slug } })}>
-      <Card style={styles.savedRow}>
+    <View style={styles.savedRow}>
+      <PressableScale
+        style={styles.savedLink}
+        accessibilityRole="link"
+        accessibilityLabel={trail.name + ', ' + place(trail)}
+        onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trail.slug } })}>
         <TrailImage slug={trail.slug} photo={trail.photo_path} style={styles.savedThumb} />
         <View style={styles.savedText}>
-          <ThemedText type="headlineSm" themeColor="textHeading" numberOfLines={1}>
+          <ThemedText type="headlineSm" themeColor="textHeading">
             {trail.name}
           </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          <ThemedText type="small" themeColor="textSecondary">
             {place(trail)}
           </ThemedText>
-          <View style={styles.row}>
-            <Icon name="triangle" size={10} color="accent" />
-            <ThemedText type="label" themeColor="accent">
-              {masl(trail.masl)}
-            </ThemedText>
-          </View>
+          <ThemedText type="small" themeColor="textMuted">
+            {trail.masl.toLocaleString('en-PH')} m
+          </ThemedText>
         </View>
-        <HeartButton saved onPress={onUnsave} label={`Remove ${trail.name} from saved`} />
-      </Card>
-    </PressableScale>
+      </PressableScale>
+      <HeartButton saved onPress={onUnsave} label={`Remove ${trail.name} from saved`} />
+    </View>
   );
 }
 
 function EmptyList({ icon, title, body }: { icon: IconName; title: string; body: string }) {
+  const compact = useWindowDimensions().height < 760;
   return (
-    <Card style={styles.empty}>
-      <IconTile name={icon} size={56} background="primarySoft" color="primary" />
+    <View style={[styles.empty, compact && styles.compactEmpty]}>
+      {!compact ? <Icon name={icon} size={32} color="primary" /> : null}
       <ThemedText type="headlineSm" themeColor="textHeading">
         {title}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
         {body}
       </ThemedText>
-      <Button label="Find a climb" onPress={() => router.navigate('/')} />
-    </Card>
+      <Button
+        size={compact ? 'sm' : 'md'}
+        label="Find a climb"
+        onPress={() => router.navigate('/')}
+      />
+    </View>
   );
 }
 
-/** Guides open their trips here; anyone else can link their account with an operator's code. */
-function GuideLink({ userId }: { userId: string }) {
-  const loader = useLoader(userId, () => fetchGuideRecords(userId));
-  const { reload } = loader;
-  useFocusEffect(
-    useCallback(() => {
-      reload();
-    }, [reload]),
-  );
-  const operators = (loader.data ?? []).map((r) => r.operator?.name).filter(Boolean);
+function HikeList({ title, trips }: { title: string; trips: Trip[] }) {
+  if (!trips.length) return null;
   return (
-    <PressableScale accessibilityRole="link" onPress={() => router.push('/guide-trips')}>
-      <Card style={styles.guideRow}>
-        <IconTile name="hiking" size={40} background="primarySoft" color="primary" />
-        <View style={styles.flex}>
-          <ThemedText type="bodyStrong" themeColor="textHeading">
-            Guide trips
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {operators.length
-              ? `Hiker lists and check-in for ${operators.join(', ')}`
-              : "Are you a mountain guide? Link your account with your operator's code."}
-          </ThemedText>
-        </View>
-        <Icon name="chevron-right" size={22} color="textMuted" />
-      </Card>
-    </PressableScale>
-  );
-}
-
-/** In-app notifications always show; email copies can be switched off, as on the website. */
-function NotificationSettings({
-  userId,
-  email,
-  on,
-  onChanged,
-}: {
-  userId: string;
-  email: string;
-  on: boolean;
-  onChanged: () => void;
-}) {
-  const theme = useTheme();
-  const { unread } = useUnreadNotifications();
-  // The position the hiker picked; it stays once saved, and goes back if the save fails.
-  const [picked, setPicked] = useState<boolean | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  async function toggle(next: boolean) {
-    setPicked(next);
-    setSaving(true);
-    setProblem(null);
-    const { error } = await supabase
-      .from('profiles')
-      .update({ email_notifications: next })
-      .eq('id', userId);
-    setSaving(false);
-    if (error) {
-      setPicked(null);
-      setProblem("That didn't save. Try again.");
-    } else onChanged();
-  }
-
-  return (
-    <Card style={styles.form}>
-      <Pressable
-        accessibilityRole="link"
-        onPress={() => router.push('/notifications')}
-        style={({ pressed }) => [styles.spread, pressed && styles.pressed]}>
-        <View style={styles.row}>
-          <Icon name="bell-outline" size={22} color="textHeading" />
-          <ThemedText type="headline" themeColor="textHeading">
-            Notifications
-          </ThemedText>
-        </View>
-        <View style={styles.row}>
-          {unread > 0 ? <Badge label={`${unread} new`} tone="accent" /> : null}
+    <View style={styles.section}>
+      <ThemedText type="headlineSm">{title}</ThemedText>
+      {trips.map(({ id, status, seats, expedition: { start_date, end_date, trail } }) => (
+        <PressableScale
+          key={id}
+          accessibilityRole="link"
+          onPress={() => router.push({ pathname: '/booking/[id]', params: { id } })}
+          style={styles.hike}>
+          <TrailImage slug={trail.slug} photo={trail.photo_path} style={styles.savedThumb} />
+          <View style={styles.savedText}>
+            <ThemedText type="bodyStrong">{trail.name}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {dateRange(start_date, end_date)}
+            </ThemedText>
+            <ThemedText type="small" themeColor={status === 'held' ? 'warmText' : 'primary'}>
+              {status === 'completed' ? masl(trail.masl) : BOOKING_STATUS[status].label} ·{' '}
+              {plural(seats, 'hiker')}
+            </ThemedText>
+          </View>
           <Icon name="chevron-right" size={22} color="textMuted" />
-        </View>
-      </Pressable>
-      <View style={[styles.switchRow, { borderTopColor: theme.border }]}>
-        <View style={styles.flex}>
-          <ThemedText type="bodyStrong" themeColor="textHeading">
-            Email me a copy
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {email ? `Sent to ${email}. ` : ''}Updates always show here in the app.
-          </ThemedText>
-        </View>
-        <Switch
-          accessibilityLabel="Email me a copy of notifications"
-          value={picked ?? on}
-          disabled={saving}
-          onValueChange={toggle}
-          trackColor={{ true: theme.primary, false: theme.borderStrong }}
-          thumbColor={Platform.OS === 'android' ? theme.card : undefined}
-        />
-      </View>
-      <PushSetting />
-      {problem ? (
-        <ThemedText type="smallStrong" themeColor="danger" accessibilityLiveRegion="polite">
-          {problem}
-        </ThemedText>
-      ) : null}
-    </Card>
-  );
-}
-
-/** A booked or finished climb, as a photo card like Stitch's trip log. */
-function TripLog({ trip }: { trip: Trip }) {
-  const theme = useTheme();
-  const status = BOOKING_STATUS[trip.status];
-  const { expedition } = trip;
-  const done = trip.status === 'completed';
-  const facts = [
-    { label: 'Length', value: tripLength(expedition.start_date, expedition.end_date) },
-    { label: 'Elevation', value: masl(expedition.trail.masl) },
-    { label: 'Hikers', value: String(trip.seats) },
-  ];
-  return (
-    <PressableScale
-      accessibilityRole="link"
-      accessibilityLabel={`${expedition.trail.name}, ${status.label}`}
-      onPress={() => router.push({ pathname: '/booking/[id]', params: { id: trip.id } })}>
-      <Card style={styles.log}>
-        <TrailImage
-          slug={expedition.trail.slug}
-          photo={expedition.trail.photo_path}
-          style={styles.logPhoto}>
-          <View style={styles.logTop}>
-            <View style={styles.darkChip}>
-              <Icon name="triangle" size={10} color="onPrimary" />
-              <ThemedText type="label" style={styles.white}>
-                {masl(expedition.trail.masl)}
-              </ThemedText>
-            </View>
-            <DifficultyBadge difficulty={expedition.trail.difficulty} onPhoto />
-          </View>
-          <View style={styles.logBottom}>
-            <View style={styles.darkChip}>
-              <Icon name="calendar-blank-outline" size={13} color="onPrimary" />
-              <ThemedText type="label" style={styles.white}>
-                {formatDate(expedition.start_date)}
-              </ThemedText>
-            </View>
-            <Badge
-              label={status.label}
-              tone={done ? 'success' : status.tone}
-              icon={done ? 'check-decagram' : undefined}
-            />
-          </View>
-        </TrailImage>
-        <View style={styles.logBody}>
-          <ThemedText type="headline" themeColor="textHeading">
-            {expedition.trail.name}
-          </ThemedText>
-          <View style={styles.row}>
-            <Icon name="map-marker-outline" size={16} color="accent" />
-            <ThemedText
-              type="small"
-              themeColor="textSecondary"
-              style={styles.flex}
-              numberOfLines={1}>
-              {expedition.title} · {place(expedition.trail)}
-            </ThemedText>
-          </View>
-          <View style={[styles.facts, { backgroundColor: theme.surfaceLow }]}>
-            {facts.map((f) => (
-              <View key={f.label} style={styles.fact}>
-                <ThemedText type="small" themeColor="textMuted">
-                  {f.label}
-                </ThemedText>
-                <ThemedText
-                  type="bodyStrong"
-                  themeColor={f.label === 'Elevation' ? 'accent' : 'textHeading'}>
-                  {f.value}
-                </ThemedText>
-              </View>
-            ))}
-          </View>
-          <View style={styles.spread}>
-            <ThemedText type="small" themeColor="textMuted">
-              {plural(trip.seats, 'hiker')}
-            </ThemedText>
-            <View style={styles.row}>
-              <ThemedText type="smallStrong" themeColor="accent">
-                View booking
-              </ThemedText>
-              <Icon name="chevron-right" size={18} color="accent" />
-            </View>
-          </View>
-        </View>
-      </Card>
-    </PressableScale>
+        </PressableScale>
+      ))}
+    </View>
   );
 }
 
@@ -701,7 +450,6 @@ function AuthForm() {
   return (
     <View style={styles.section}>
       <View style={styles.welcome}>
-        <IconTile name="image-filter-hdr" size={64} />
         <ThemedText type="display" themeColor="textHeading" style={styles.centerText}>
           {mode === 'sign-in' ? 'Welcome back' : 'Join AkyatPH'}
         </ThemedText>
@@ -712,7 +460,7 @@ function AuthForm() {
         </ThemedText>
       </View>
 
-      <Card style={styles.form}>
+      <View style={styles.form}>
         {GOOGLE_ENABLED ? (
           <>
             <GoogleButton onPress={google} busy={googleBusy} />
@@ -754,7 +502,7 @@ function AuthForm() {
         {mode === 'sign-in' ? (
           <ThemedText
             type="smallStrong"
-            themeColor="success"
+            themeColor="primary"
             accessibilityRole="link"
             onPress={() =>
               router.push({ pathname: '/reset-password', params: { email: email.trim() } })
@@ -770,7 +518,7 @@ function AuthForm() {
           </ThemedText>
         )}
         {notice && (
-          <ThemedText type="smallStrong" themeColor="success">
+          <ThemedText type="smallStrong" themeColor="primary">
             {notice}
           </ThemedText>
         )}
@@ -780,7 +528,7 @@ function AuthForm() {
           onPress={submit}
           busy={busy}
         />
-      </Card>
+      </View>
 
       <Pressable
         accessibilityRole="button"
@@ -789,7 +537,7 @@ function AuthForm() {
           setError(null);
           setNotice(null);
         }}>
-        <ThemedText type="smallStrong" themeColor="success" style={styles.centerText}>
+        <ThemedText type="smallStrong" themeColor="primary" style={styles.centerText}>
           {mode === 'sign-in' ? 'New here? Create an account' : 'Have an account? Sign in'}
         </ThemedText>
       </Pressable>
@@ -803,67 +551,60 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   loading: { marginTop: Spacing.six },
   content: {
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: PageGutter,
     gap: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.four,
   },
   pressed: { opacity: 0.85 },
   centerText: { textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + 2 },
-  spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   section: { gap: Spacing.three },
-  savedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  savedLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
   savedThumb: { width: 72, height: 72, borderRadius: Radius.md },
   savedText: { flex: 1, gap: 3 },
   skeletonCard: { height: 300 },
   skeletonBand: { height: 120 },
   skeletonShelf: { height: 130 },
   form: { gap: Spacing.three },
-  guideRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
-  switchRow: {
+  settings: { height: 44, width: 44, alignItems: 'center', justifyContent: 'center' },
+  edit: { flexDirection: 'row', gap: 4, alignItems: 'center', minHeight: 36 },
+  reminder: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: Spacing.three,
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: Colors.surfaceLow,
+    marginBottom: 8,
   },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.border,
+  },
+  track: {
+    height: 3,
+    marginTop: 5,
+    borderRadius: 3,
+    overflow: 'hidden',
+    backgroundColor: Colors.surfaceHigh,
+  },
+  fill: { flex: 1, backgroundColor: Colors.primary, transformOrigin: 'left' },
+  medal: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hike: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  compactEmpty: { gap: 8, paddingVertical: 4 },
   empty: { alignItems: 'center', gap: Spacing.three - 4, paddingVertical: Spacing.four },
-  log: { padding: 0, gap: 0, overflow: 'hidden' },
-  logPhoto: { height: 180, width: '100%' },
-  logTop: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: Spacing.two,
-    padding: Spacing.three - 4,
-  },
-  logBottom: {
-    position: 'absolute',
-    left: Spacing.three - 4,
-    right: Spacing.three - 4,
-    bottom: Spacing.three - 4,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  darkChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(1, 45, 29, 0.8)',
-    borderRadius: Radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  white: { color: '#FFFFFF' },
-  logBody: { padding: Spacing.three, gap: Spacing.two + 2 },
-  facts: {
-    flexDirection: 'row',
-    borderRadius: Radius.md,
-    paddingVertical: Spacing.three - 4,
-    paddingHorizontal: Spacing.two,
-  },
-  fact: { flex: 1, alignItems: 'center', gap: 2 },
-  welcome: { alignItems: 'center', gap: Spacing.two, marginTop: Spacing.three },
+  welcome: { alignItems: 'center', gap: Spacing.two },
   divider: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
   rule: { flex: 1, height: StyleSheet.hairlineWidth },
   forgot: { alignSelf: 'flex-end', marginTop: -Spacing.one },

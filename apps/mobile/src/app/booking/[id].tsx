@@ -20,7 +20,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { DrawnCheck, EASE_OUT, FadeInView, PopIn, haptic } from '@/components/motion';
+import {
+  DrawnCheck,
+  EASE_OUT,
+  FadeInView,
+  PopIn,
+  haptic,
+  useMotionProgress,
+} from '@/components/motion';
 import { StarPicker, Stars } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import { AltitudeChip, DifficultyBadge } from '@/components/trail-card';
@@ -240,10 +247,23 @@ function Summary({ booking }: { booking: Booking }) {
 /** Shown once, right after paying here: a check that draws in and what happens next. */
 function PaidCard() {
   const theme = useTheme();
+  const pulse = useMotionProgress(1, 660, 280);
+  const halo = useAnimatedStyle(() => ({
+    opacity: 0.5 * (1 - pulse.get()),
+    transform: [{ scale: 1 + 0.6 * pulse.get() }],
+  }));
   return (
     <PopIn>
       <Card tone="primarySoft" style={styles.paid}>
         <View style={[styles.paidMark, { backgroundColor: theme.primary }]}>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              { borderWidth: 2, borderRadius: 99, borderColor: theme.primary },
+              halo,
+            ]}
+          />
           <DrawnCheck size={30} strokeWidth={3} delay={150} />
         </View>
         <View style={styles.flex}>

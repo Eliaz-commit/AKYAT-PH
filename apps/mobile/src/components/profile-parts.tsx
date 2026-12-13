@@ -2,107 +2,145 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, type ReactNode } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
+  useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
-import { CountUp, EASE_OUT, PopIn, PressableScale } from '@/components/motion';
+import { CountUp, EASE_OUT, PopIn, PressableScale, useMotionProgress } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { Avatar, Badge, Card, Icon, SectionTitle, type IconName } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { Avatar, Card, Icon, SectionTitle } from '@/components/ui';
+import { Colors, PageGutter, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { badgeProgress } from '@/lib/badges';
 
 type BadgeState = ReturnType<typeof badgeProgress>[number];
 
-/**
- * The hiker's card at the top of Profile: a canopy banner with a rising sun, their
- * avatar over its edge, name, email, and readiness. `children` holds the actions.
- */
+const Sunrise = Animated.createAnimatedComponent(Circle);
+const landscapeFrame = {
+  width: '100%',
+  height: '100%',
+  viewBox: '0 0 390 118',
+  preserveAspectRatio: 'xMidYMax slice',
+} as const;
+
+/** A quiet ridgeline shared by the hiker header and the sign-in screen. */
+export function ProfileLandscape() {
+  const dawn = useMotionProgress(1, 1350);
+  const sun = useAnimatedProps(() => ({ cy: 45 + 34 * (1 - dawn.get()) }));
+  const hills = useAnimatedStyle(() => ({ transform: [{ translateY: 6 * (1 - dawn.get()) }] }));
+  const forest = useAnimatedStyle(() => ({ transform: [{ translateY: 13 * (1 - dawn.get()) }] }));
+  return (
+    <View style={styles.landscape} accessible={false} pointerEvents="none">
+      <LinearGradient colors={['#FFFFFF', '#F0F6F1', '#FFF1D5']} style={StyleSheet.absoluteFill}>
+        <Svg {...landscapeFrame} aria-hidden>
+          <Path
+            d="M80 26q4 -1 7 3 2 -4 7 -4M97 17q3 0 5 3 1 -3 5 -3M103 32q3 -1 5 2 1 -3 4 -3"
+            fill="none"
+            stroke="#477665"
+            strokeWidth={1.4}
+            strokeLinecap="round"
+          />
+          <Sunrise cx={279} animatedProps={sun} r={18} fill="#F7B45F" />
+          <Path
+            fill="#DCE9E1"
+            d="M0 54 40 38 74 53 97 46 107 47 141 30 158 40 164 39 195 52 220 43 244 52 269 50 285 56 308 42 360 54 390 23V118H0Z"
+          />
+          <Path
+            fill="#BDD5C9"
+            d="M0 48 33 57 54 50 68 56 77 54 114 67 143 58 159 62 182 52 210 61 238 59 257 65 291 52 306 55 345 33 356 39 366 39 390 52V118H0Z"
+          />
+        </Svg>
+        <Animated.View style={[StyleSheet.absoluteFill, hills]}>
+          <Svg {...landscapeFrame} aria-hidden>
+            <Path
+              fill="#8FB6A4"
+              d="M0 47 23 39 36 46 48 47 61 55 75 58 101 71 131 74 159 85 188 80 244 75 277 61 307 68 326 59 337 61 390 40V118H0Z"
+            />
+            <Path
+              fill="#588D79"
+              d="M0 53 16 58 36 57 61 66 70 68 96 79 116 83 146 97 193 101 225 94 258 81 280 78 302 70 321 72 357 57 366 58 390 51V118H0Z"
+            />
+          </Svg>
+        </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, forest]}>
+          <Svg {...landscapeFrame} aria-hidden>
+            <Path
+              fill="#2D6957"
+              d="M0 76 Q30 74 60 86T123 101L188 118H0Z M205 118L264 102Q294 94 321 94T390 67V118Z"
+            />
+            <Path
+              fill="#174E40"
+              d="M0 91 23 96 46 98 79 108 120 118H0Z M272 118 324 108 358 94 390 88V118Z"
+            />
+            {[
+              [4, 97, 1.2],
+              [16, 99, 0.7],
+              [27, 102, 1.45],
+              [40, 102, 0.9],
+              [54, 107, 0.62],
+              [64, 110, 0.83],
+              [76, 112, 0.44],
+              [88, 115, 0.55],
+              [312, 113, 0.53],
+              [324, 110, 0.76],
+              [333, 108, 0.44],
+              [344, 102, 1.08],
+              [354, 100, 0.69],
+              [363, 97, 0.95],
+              [376, 95, 1.43],
+              [389, 94, 0.8],
+            ].map(([x, y, scale]) => (
+              <Path
+                key={x}
+                transform={'translate(' + x + ' ' + y + ') scale(' + scale + ')'}
+                fill="#174E40"
+                d="M0 -29 -4 -18 -2 -19 -6 -12 -3 -13 -8 -5 -1 -7 -1 1 1 1 1 -7 8 -5 3 -13 6 -12 2 -19 4 -18Z"
+              />
+            ))}
+          </Svg>
+        </Animated.View>
+      </LinearGradient>
+    </View>
+  );
+}
+
 export function ProfileCard({
   name,
-  email,
-  ready,
   since,
-  earned,
   children,
 }: {
   name: string;
-  email: string;
-  /** Has the phone and emergency contact a booking needs. */
-  ready: boolean;
-  /** "Oct 2026", when the account was made. */
   since: string | null;
-  /** How many badges they've earned. */
-  earned: number;
-  children?: ReactNode;
+  children: ReactNode;
 }) {
-  const theme = useTheme();
   return (
-    <Card style={styles.identity}>
-      <View style={styles.banner}>
-        <LinearGradient
-          colors={['#2D6A4F', '#1B4332', '#012D1D']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <Ridges />
-        {since ? (
-          <View style={styles.sinceChip}>
-            <Icon name="hiking" size={13} color="onPrimary" />
-            <ThemedText type="label" style={styles.white}>
-              {`HIKING SINCE ${since.toUpperCase()}`}
-            </ThemedText>
-          </View>
-        ) : null}
+    <View style={styles.profile}>
+      <ProfileLandscape />
+      <View style={styles.hikerAvatar}>
+        <Avatar name={name} size={76} />
       </View>
-      <View style={styles.identityBody}>
-        <View style={[styles.avatarRing, { backgroundColor: theme.card }]}>
-          <Avatar name={name} size={84} />
-          {ready ? (
-            <View
-              style={[
-                styles.avatarCheck,
-                { backgroundColor: theme.success, borderColor: theme.card },
-              ]}>
-              <Icon name="check" size={14} color="onPrimary" />
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.nameBlock}>
-          <ThemedText type="title" themeColor="textHeading" numberOfLines={2}>
-            {name}
+      <ThemedText type="title" style={styles.hikerName}>
+        {name}
+      </ThemedText>
+      <View style={styles.hikerMeta}>
+        {since ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Hiking since {since}
           </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {email}
-          </ThemedText>
-        </View>
-        <View style={styles.badgeRow}>
-          <Badge
-            label={ready ? 'Ready to book' : 'Add emergency contact'}
-            tone={ready ? 'success' : 'warning'}
-            icon={ready ? 'check-circle-outline' : 'alert-outline'}
-          />
-          {earned ? (
-            <Badge label={earned === 1 ? '1 badge' : `${earned} badges`} icon="medal" />
-          ) : null}
-        </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          Your details fill in every booking, so the permit has what it needs.
-        </ThemedText>
+        ) : null}
         {children}
       </View>
-    </Card>
+    </View>
   );
 }
 
 /**
- * Another hiker's card on their public profile: the same canopy banner, their public
+ * Another hiker's card on their public profile: a canopy banner, their public
  * name, bio, and follower counts. `children` holds Follow and the like.
  */
 export function PublicProfileCard({
@@ -230,24 +268,19 @@ export function ClimbStats({
   /** Meters of climbing, summed. */
   gain: number;
 }) {
-  const stats: { icon: IconName; value: number; label: string; format?: (n: number) => string }[] =
-    [
-      { icon: 'image-filter-hdr', value: summits, label: summits === 1 ? 'Summit' : 'Summits' },
-      {
-        icon: 'map-marker-distance',
-        value: distance,
-        label: 'Km climbed',
-        format: (n) => n.toFixed(1),
-      },
-      { icon: 'trending-up', value: gain, label: 'Meters gained' },
-    ];
+  const stats: { value: number; label: string; format?: (n: number) => string }[] = [
+    { value: summits, label: summits === 1 ? 'Summit' : 'Summits' },
+    {
+      value: distance,
+      label: 'Hiked (km)',
+      format: (n) => n.toFixed(1),
+    },
+    { value: gain, label: 'Gain (m)' },
+  ];
   return (
-    <Card tone="primary" style={styles.stats}>
+    <Card tone="background" style={styles.stats}>
       {stats.map((s, i) => (
         <View key={s.label} style={[styles.stat, i > 0 && styles.statDivider]}>
-          <View style={styles.statIcon}>
-            <Icon name={s.icon} size={18} color="primarySoft" />
-          </View>
           <CountUp
             value={s.value}
             format={s.format}
@@ -255,8 +288,8 @@ export function ClimbStats({
             type="metric"
             style={styles.statValue}
           />
-          <ThemedText type="label" themeColor="primarySoft" style={styles.centerText}>
-            {s.label.toUpperCase()}
+          <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+            {s.label}
           </ThemedText>
         </View>
       ))}
@@ -405,20 +438,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   counts: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  stats: { flexDirection: 'row', paddingVertical: Spacing.three + 4, paddingHorizontal: 0 },
-  stat: { flex: 1, alignItems: 'center', gap: 6, paddingHorizontal: Spacing.two },
-  statDivider: { borderLeftColor: 'rgba(255, 255, 255, 0.15)', borderLeftWidth: 1 },
-  statIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+  landscape: {
+    minHeight: 100,
+    aspectRatio: 390 / 118,
+    marginHorizontal: -PageGutter,
+    overflow: 'hidden',
   },
-  statValue: { color: '#FFFFFF', fontSize: 26, lineHeight: 30 },
+  profile: { marginTop: -12 },
+  hikerName: { textAlign: 'center', marginTop: 6 },
+  hikerAvatar: {
+    alignSelf: 'center',
+    padding: 4,
+    borderRadius: 50,
+    marginTop: -46,
+    backgroundColor: Colors.background,
+  },
+  hikerMeta: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    columnGap: 14,
+    minHeight: 36,
+  },
+  stats: {
+    borderWidth: 0,
+    gap: 0,
+    flexDirection: 'row',
+    paddingVertical: Spacing.three + 4,
+    paddingHorizontal: 0,
+  },
+  stat: { flex: 1, alignItems: 'center', gap: 6, paddingHorizontal: Spacing.two },
+  statDivider: { borderLeftWidth: 1, borderLeftColor: Colors.border },
+  statValue: { fontSize: 26, lineHeight: 30 },
   bleed: { marginHorizontal: -Spacing.three, flexGrow: 0 },
   shelf: { paddingHorizontal: Spacing.three, gap: Spacing.two, paddingVertical: Spacing.one },
   medal: { width: 92, alignItems: 'center', gap: 6 },

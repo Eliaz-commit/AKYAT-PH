@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/errors';
 import { PUSH_SUPPORTED, disablePush, enablePush, pushEnabled } from '@/lib/push';
 
-/** The "Notifications on this phone" switch, under the email one on Profile. */
+/** The "Notifications on this phone" switch, under the email one in notification settings. */
 export function PushSetting() {
   const theme = useTheme();
   const [on, setOn] = useState<boolean | null>(null);

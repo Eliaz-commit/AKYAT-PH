@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FadeInView, haptic } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Field, Icon } from '@/components/ui';
+import { Button, Field, Icon } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLoader } from '@/hooks/use-loader';
@@ -44,13 +44,7 @@ export function SecuritySettings({ userId }: { userId: string }) {
   };
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.row}>
-        <Icon name="shield-lock-outline" size={22} color="textHeading" />
-        <ThemedText type="headline" themeColor="textHeading">
-          Sign-in and security
-        </ThemedText>
-      </View>
+    <View style={styles.content}>
       <ThemedText type="small" themeColor="textSecondary">
         {hasGoogle && hasPassword
           ? 'You sign in with Google or with your email and password.'
@@ -96,7 +90,7 @@ export function SecuritySettings({ userId }: { userId: string }) {
           />
         </FadeInView>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -132,7 +126,7 @@ function Row({
         ) : null}
       </View>
       <Pressable accessibilityRole="button" hitSlop={8} onPress={onPress}>
-        <ThemedText type="smallStrong" themeColor="accent">
+        <ThemedText type="smallStrong" themeColor="primary">
           {action}
         </ThemedText>
       </Pressable>
@@ -322,8 +316,7 @@ function PasswordForm({
 }
 
 const styles = StyleSheet.create({
-  card: { gap: Spacing.three },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + 2 },
+  content: { gap: Spacing.three },
   item: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
   flex: { flex: 1, gap: 1 },
   form: { gap: Spacing.three },

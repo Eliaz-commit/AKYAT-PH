@@ -13,7 +13,6 @@ import Animated, {
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Card, Icon } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -30,7 +29,7 @@ type Waypoint = {
 /** Waypoint kinds that get a label on the chart and a leg in the footer. */
 const MAJOR = new Set(['jump_off', 'ranger_station', 'camp', 'summit']);
 
-const CHART_HEIGHT = 156;
+const CHART_HEIGHT = 120;
 const PAD_TOP = 38; // room for the labels above the highest markers
 const PAD_BOTTOM = 10;
 const PAD_SIDE = 8;
@@ -195,15 +194,16 @@ export function ElevationProfile({
   });
 
   return (
-    <Card style={styles.card}>
+    <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.row}>
-          <Icon name="chart-areaspline" size={22} color="primary" />
           <ThemedText type="headlineSm" themeColor="textHeading">
             Elevation profile
           </ThemedText>
         </View>
-        <Badge label={`${km(total)} to summit`} tone="success" />
+        <ThemedText type="small" themeColor="textMuted">
+          {km(total)} to summit
+        </ThemedText>
       </View>
 
       <View
@@ -228,7 +228,7 @@ export function ElevationProfile({
                 d={line}
                 fill="none"
                 stroke={theme.primary}
-                strokeWidth={3}
+                strokeWidth={2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeDasharray={[length, length]}
@@ -242,7 +242,7 @@ export function ElevationProfile({
                       cx={s.cx}
                       cy={s.cy}
                       r={5.5}
-                      fill={theme.accentBright}
+                      fill={theme.primary}
                       stroke={theme.card}
                       strokeWidth={2}
                     />
@@ -267,15 +267,12 @@ export function ElevationProfile({
                   <View key={stop.id} style={[styles.label, { left, top }]} pointerEvents="none">
                     <ThemedText
                       type="label"
-                      themeColor={summit ? 'accent' : 'textSecondary'}
+                      themeColor={summit ? 'primary' : 'textSecondary'}
                       numberOfLines={1}
                       style={{ textAlign: align }}>
                       {summit ? '▲ Summit' : shortName(stop)}
                     </ThemedText>
-                    <ThemedText
-                      type="label"
-                      themeColor={summit ? 'accent' : 'primary'}
-                      style={{ textAlign: align }}>
+                    <ThemedText type="label" themeColor={'primary'} style={{ textAlign: align }}>
                       {summit
                         ? `${Math.round(stop.m).toLocaleString('en-PH')} MASL`
                         : meters(stop.m)}
@@ -301,7 +298,7 @@ export function ElevationProfile({
               </ThemedText>
               <ThemedText
                 type="smallStrong"
-                themeColor={i === legs.length - 1 ? 'accent' : 'textHeading'}
+                themeColor={i === legs.length - 1 ? 'primary' : 'textHeading'}
                 style={styles.center}>
                 {km(leg.km)}
               </ThemedText>
@@ -313,7 +310,7 @@ export function ElevationProfile({
       <ThemedText type="small" themeColor="textMuted" style={styles.credit}>
         Route © OpenStreetMap contributors · heights from Copernicus DEM
       </ThemedText>
-    </Card>
+    </View>
   );
 }
 
@@ -326,7 +323,12 @@ function rank(stop: { kind: string; at: number }, total: number) {
 
 const styles = StyleSheet.create({
   card: { gap: Spacing.three - 4 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: {
+    flexWrap: 'wrap',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   chart: { height: CHART_HEIGHT, width: '100%' },
   label: { position: 'absolute', width: LABEL_WIDTH },

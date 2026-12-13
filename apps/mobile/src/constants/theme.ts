@@ -1,32 +1,27 @@
-/**
- * App colors and type, matching the Cordillera Canopy design system in Stitch
- * (project 7024264219031896182). The designs are light only, so the app is too.
- */
+/** Shared mobile palette and typography. */
 
 import { colors } from '@akyatph/ui-tokens';
 import { Platform, type TextStyle } from 'react-native';
 
 export const Colors = {
   // Text
-  text: colors.textStrong,
-  textHeading: '#012D1D',
-  textSecondary: '#414844',
-  textMuted: '#717973',
-
-  // Surfaces, from lowest to highest
-  background: '#F8F9FF',
+  text: '#162B23',
+  textHeading: '#162B23',
+  textSecondary: '#506057',
+  textMuted: '#63716A',
+  background: '#FFFFFF',
   card: colors.surfaceElevated,
-  surfaceLow: '#EFF4FF',
-  surface: '#E6EEFF',
-  surfaceHigh: '#DEE9FC',
-  border: colors.border,
-  borderStrong: '#C1C8C2',
+  surfaceLow: '#F3F6F3',
+  surface: '#EEF4EE',
+  surfaceHigh: '#E6EFE7',
+  border: '#DFE6E0',
+  borderStrong: '#BBCBC1',
   inputBorder: colors.inputBorder,
 
   // Forest green: navigation, primary actions, confirmed states
-  primary: colors.primary,
+  primary: '#1B503C',
   primaryPressed: colors.primaryActive,
-  primarySoft: colors.primarySoft,
+  primarySoft: '#E4F0E6',
   onPrimary: '#FFFFFF',
   onPrimarySoft: '#274E3D',
   success: colors.success,
@@ -65,10 +60,16 @@ export const Fonts = {
 
 /** Type scale from the design system (mobile sizes). */
 export const Type = {
-  display: { fontFamily: Fonts.headlineHeavy, fontSize: 28, lineHeight: 34, letterSpacing: -0.5 },
+  screenTitle: {
+    fontFamily: Fonts.headlineHeavy,
+    fontSize: 34,
+    lineHeight: 43,
+    letterSpacing: -1.5,
+  },
+  display: { fontFamily: Fonts.headlineHeavy, fontSize: 30, lineHeight: 38, letterSpacing: -1.2 },
   title: { fontFamily: Fonts.headline, fontSize: 24, lineHeight: 30, letterSpacing: -0.4 },
-  headline: { fontFamily: Fonts.headline, fontSize: 20, lineHeight: 26, letterSpacing: -0.3 },
-  headlineSm: { fontFamily: Fonts.headline, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
+  headline: { fontFamily: Fonts.headline, fontSize: 21, lineHeight: 28, letterSpacing: -0.8 },
+  headlineSm: { fontFamily: Fonts.headline, fontSize: 17, lineHeight: 22, letterSpacing: -0.45 },
   body: { fontFamily: Fonts.body, fontSize: 15, lineHeight: 22 },
   bodyStrong: { fontFamily: Fonts.bodySemi, fontSize: 15, lineHeight: 22 },
   small: { fontFamily: Fonts.body, fontSize: 13, lineHeight: 18 },
@@ -103,10 +104,8 @@ export const Shadow = {
   },
 } as const;
 
-/**
- * Extra space under a tab screen's content. On iOS the bottom safe area already covers
- * the native tab bar (tab screens use SafeAreaView with the bottom edge). Android's bar
- * and the web's floating bar sit over the content, so leave room for them.
- */
-export const BottomTabInset = Platform.select({ ios: 0, android: 80, default: 88 });
+// Modern iOS supplies its own floating tab bar and safe-area inset.
+export const hasNativeBar = Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 26;
+export const BottomTabInset = hasNativeBar ? 0 : 86;
+export const PageGutter = 22;
 export const MaxContentWidth = 800;
