@@ -1,5 +1,5 @@
 // Loads the catalog seed (operators, trails, trips; no accounts) into the hosted dev
-// database. Safe to run again: trips nobody has booked get fresh dates.
+// database. Safe to run again: trips nobody has booked get fresh dates and their seed status back.
 // supabase/seeds/02_accounts.sql is never loaded here: its accounts share a published password.
 
 import { readFileSync } from "node:fs";

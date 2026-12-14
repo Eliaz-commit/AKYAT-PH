@@ -197,5 +197,7 @@ values
 on conflict (id) do update
   set start_date = excluded.start_date,
       end_date = excluded.end_date,
-      meeting_at = excluded.meeting_at
+      meeting_at = excluded.meeting_at,
+      -- A trip cancelled or published while testing goes back to its seed status.
+      status = excluded.status
   where public.expeditions.seats_taken = 0;
