@@ -11,6 +11,9 @@ import {
   View,
 } from 'react-native';
 
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+
+import { haptic, PopIn, useMotionProgress } from '@/components/motion';
 import { ReturnCard } from '@/components/return-card';
 import { ThemedText } from '@/components/themed-text';
 import { TrailImage } from '@/components/trail-image';
@@ -189,7 +192,8 @@ function Fact({ icon, children }: { icon: IconName; children: string }) {
 
 function CheckInMeter({ done, total }: { done: number; total: number }) {
   const theme = useTheme();
-  const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  const progress = useMotionProgress(total > 0 ? Math.min(1, done / total) : 0, 650, 120);
+  const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
   return (
     <View style={styles.meter}>
       <View style={styles.spread}>
@@ -204,7 +208,7 @@ function CheckInMeter({ done, total }: { done: number; total: number }) {
         style={[styles.track, { backgroundColor: theme.surface }]}
         accessibilityRole="progressbar"
         accessibilityValue={{ min: 0, max: total, now: done }}>
-        <View style={[styles.fill, { width: `${pct}%`, backgroundColor: theme.primary }]} />
+        <Animated.View style={[styles.fill, { backgroundColor: theme.primary }, fill]} />
       </View>
     </View>
   );
@@ -244,6 +248,7 @@ function Group({
     setProblem(null);
     try {
       await checkInBooking(booking.booking_id);
+      haptic.success();
       onChanged();
     } catch (e) {
       setProblem(errorMessage(e, "Check-in didn't go through. Try again."));
@@ -259,7 +264,9 @@ function Group({
           {booking.reference}
         </ThemedText>
         {checkedIn ? (
-          <Badge label="Checked in" tone="success" icon="check-circle-outline" />
+          <PopIn>
+            <Badge label="Checked in" tone="success" icon="check-circle-outline" />
+          </PopIn>
         ) : (
           <Badge label={plural(hikers.length, 'hiker')} />
         )}
@@ -374,7 +381,7 @@ const styles = StyleSheet.create({
   summaryBody: { padding: Spacing.three, gap: Spacing.two },
   meter: { gap: 6, marginTop: Spacing.one },
   track: { height: 8, borderRadius: Radius.full, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: Radius.full },
+  fill: { height: '100%', width: '100%', transformOrigin: 'left' },
   empty: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.four },
   group: { gap: Spacing.three - 4 },
   hiker: {

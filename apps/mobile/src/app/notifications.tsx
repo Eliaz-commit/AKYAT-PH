@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   View,
 } from 'react-native';
 
+import { EnterItem, PressableScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, IconTile, type IconName } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing, type ThemeColor } from '@/constants/theme';
@@ -146,7 +146,11 @@ export default function NotificationsScreen() {
             </ThemedText>
           ) : undefined
         }
-        renderItem={({ item }) => <Row n={item} now={now} onPress={() => open(item)} />}
+        renderItem={({ item, index }) => (
+          <EnterItem index={index}>
+            <Row n={item} now={now} onPress={() => open(item)} />
+          </EnterItem>
+        )}
         ListEmptyComponent={
           list.loading || sessionLoading ? (
             <ActivityIndicator style={styles.loading} />
@@ -179,18 +183,17 @@ function Row({ n, now, onPress }: { n: NotificationRow; now: number; onPress: ()
   // Operator and admin pages only exist on the website.
   const webOnly = !route && !!n.link;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`${unread ? 'Unread. ' : ''}${n.title}`}
       accessibilityHint={webOnly ? 'Open the AkyatPH website to see this' : undefined}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.row,
         {
           backgroundColor: unread ? theme.surfaceLow : theme.card,
           borderColor: unread ? theme.primarySoft : theme.border,
         },
-        pressed && styles.pressed,
       ]}>
       <IconTile name={kind.icon} background={kind.background} color={kind.color} size={42} />
       <View style={styles.flex}>
@@ -210,7 +213,7 @@ function Row({ n, now, onPress }: { n: NotificationRow; now: number; onPress: ()
       {unread ? (
         <View style={[styles.dot, { backgroundColor: theme.accent }]} accessibilityElementsHidden />
       ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -221,7 +224,6 @@ const styles = StyleSheet.create({
   loading: { marginTop: Spacing.five },
   flex: { flex: 1, gap: 2 },
   centerText: { textAlign: 'center' },
-  pressed: { opacity: 0.8 },
   empty: { alignItems: 'center', gap: Spacing.three - 4, paddingVertical: Spacing.four },
   row: {
     flexDirection: 'row',
