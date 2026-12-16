@@ -8,7 +8,16 @@ import { EnterItem, PressableScale, Segments, Skeleton } from '@/components/moti
 import { NotificationBell } from '@/components/notification-bell';
 import { PostCard } from '@/components/post-card';
 import { ThemedText } from '@/components/themed-text';
-import { AppHeader, Avatar, Button, Card, Icon, IconTile, SectionTitle } from '@/components/ui';
+import {
+  AppHeader,
+  Avatar,
+  Button,
+  Card,
+  Icon,
+  IconTile,
+  LoadError,
+  SectionTitle,
+} from '@/components/ui';
 import { BottomTabInset, MaxContentWidth, PageGutter, Radius, Spacing } from '@/constants/theme';
 import { useFeed } from '@/hooks/use-feed';
 import { useLoader } from '@/hooks/use-loader';
@@ -64,6 +73,7 @@ export default function CommunityScreen() {
               loading={groups.loading}
               error={groups.error}
               signedIn={!!userId}
+              onRetry={groups.refresh}
             />
           ) : (
             <>
@@ -85,9 +95,7 @@ export default function CommunityScreen() {
               {feed.loading ? (
                 [0, 1].map((i) => <Skeleton key={i} style={styles.skeleton} />)
               ) : feed.error ? (
-                <ThemedText themeColor="textSecondary">
-                  The feed couldn&apos;t load. Pull down to try again.
-                </ThemedText>
+                <LoadError onRetry={feed.refresh}>The feed couldn&apos;t load.</LoadError>
               ) : feed.posts.length === 0 ? (
                 pane === 'following' ? (
                   <Empty
@@ -155,11 +163,13 @@ function GroupsPane({
   loading,
   error,
   signedIn,
+  onRetry,
 }: {
   data: Awaited<ReturnType<typeof fetchGroups>> | undefined;
   loading: boolean;
   error: boolean;
   signedIn: boolean;
+  onRetry: () => void;
 }) {
   const theme = useTheme();
   return (
@@ -186,9 +196,7 @@ function GroupsPane({
       {loading ? (
         [0, 1, 2].map((i) => <Skeleton key={i} style={styles.skeletonGroup} />)
       ) : error || !data ? (
-        <ThemedText themeColor="textSecondary">
-          Groups couldn&apos;t load. Pull down to try again.
-        </ThemedText>
+        <LoadError onRetry={onRetry}>Groups couldn&apos;t load.</LoadError>
       ) : (
         <>
           {data.joined.length || data.pending.length ? (

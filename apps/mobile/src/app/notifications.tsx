@@ -1,17 +1,11 @@
 import type { NotificationKind } from '@akyatph/schemas';
 import { Stack, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { EnterItem, PressableScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, IconTile, type IconName } from '@/components/ui';
+import { Button, Card, IconTile, LoadError, type IconName } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
@@ -155,9 +149,7 @@ export default function NotificationsScreen() {
           list.loading || sessionLoading ? (
             <ActivityIndicator style={styles.loading} />
           ) : list.error ? (
-            <ThemedText themeColor="textSecondary">
-              Notifications couldn&apos;t load. Pull down to try again.
-            </ThemedText>
+            <LoadError onRetry={list.refresh}>Notifications couldn&apos;t load.</LoadError>
           ) : (
             <Card style={styles.empty}>
               <IconTile name="bell-outline" size={56} background="primarySoft" color="primary" />

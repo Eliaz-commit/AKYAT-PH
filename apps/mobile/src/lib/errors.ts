@@ -1,3 +1,5 @@
+import { isAuthRetryableFetchError, type AuthError } from '@supabase/supabase-js';
+
 // Database functions raise errors with a stable HINT code (see the booking and
 // permit migration). Screens show these messages instead of raw Postgres text.
 
@@ -8,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   invalid_party_size: 'A booking holds 1 to 10 hikers.',
   not_bookable: 'This trip is no longer open for booking.',
   seats_unavailable: 'Not enough seats are left on this trip.',
+  invalid_birthdate: "Check each hiker's birthdate. It can't be in the future.",
   booking_not_found: "We couldn't find that booking.",
   not_cancellable: 'This booking can no longer be cancelled.',
   not_payable: 'This booking can no longer be paid.',
@@ -48,3 +51,12 @@ export function errorMessage(
 
 /** An error whose message is already written for the hiker. */
 export class UserFacingError extends Error {}
+
+/** Sign-in and sign-up errors, keeping "no connection" apart from "wrong password". */
+export function authErrorMessage(error: AuthError): string {
+  if (isAuthRetryableFetchError(error))
+    return "Can't reach AkyatPH. Check your connection and try again.";
+  if (error.code === 'invalid_credentials')
+    return "That email and password don't match an account.";
+  return error.message;
+}

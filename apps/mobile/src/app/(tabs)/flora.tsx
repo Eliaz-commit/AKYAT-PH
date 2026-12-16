@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CountUp, PopIn, PressableScale, Skeleton, haptic } from '@/components/motion';
 import { scientificStyle } from '@/components/plant-result';
 import { ThemedText } from '@/components/themed-text';
-import { AppHeader, Badge, Button, Card, Icon, IconTile } from '@/components/ui';
+import { AppHeader, Badge, Button, Card, Icon, IconTile, LoadError } from '@/components/ui';
 import { BottomTabInset, MaxContentWidth, PageGutter, Radius, Spacing } from '@/constants/theme';
 import { must, useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
@@ -226,9 +226,7 @@ export default function FloraScreen() {
               ))}
             </View>
           ) : result.error && finds.length === 0 ? (
-            <ThemedText themeColor="textSecondary">
-              Your finds couldn&apos;t load. Pull down to try again.
-            </ThemedText>
+            <LoadError onRetry={result.refresh}>Your finds couldn&apos;t load.</LoadError>
           ) : finds.length === 0 ? (
             <Card style={styles.empty}>
               <IconTile name="flower-outline" size={56} background="primarySoft" color="primary" />

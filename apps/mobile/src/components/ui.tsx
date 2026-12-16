@@ -77,6 +77,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
+      hitSlop={small ? 5 : undefined}
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
@@ -298,7 +299,12 @@ export function Notice({
   );
 }
 
-export function Field({ label, style, ...input }: TextInputProps & { label: string }) {
+export function Field({
+  label,
+  error,
+  style,
+  ...input
+}: TextInputProps & { label: string; error?: string | null }) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
   return (
@@ -308,6 +314,8 @@ export function Field({ label, style, ...input }: TextInputProps & { label: stri
       </ThemedText>
       <TextInput
         placeholderTextColor={theme.textMuted}
+        accessibilityLabel={label}
+        accessibilityHint={error ?? undefined}
         {...input}
         onFocus={(e) => {
           setFocused(true);
@@ -320,7 +328,7 @@ export function Field({ label, style, ...input }: TextInputProps & { label: stri
         style={[
           styles.input,
           {
-            borderColor: focused ? theme.primary : theme.inputBorder,
+            borderColor: error ? theme.danger : focused ? theme.primary : theme.inputBorder,
             color: theme.text,
             backgroundColor: theme.card,
           },
@@ -328,6 +336,21 @@ export function Field({ label, style, ...input }: TextInputProps & { label: stri
           style,
         ]}
       />
+      {error ? (
+        <ThemedText type="smallStrong" themeColor="danger" accessibilityLiveRegion="polite">
+          {error}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+/** A list or screen that failed to load, with a button to try again. */
+export function LoadError({ children, onRetry }: { children: string; onRetry: () => void }) {
+  return (
+    <View style={styles.loadError}>
+      <ThemedText themeColor="textSecondary">{children}</ThemedText>
+      <Button label="Try again" icon="refresh" variant="outline" size="sm" onPress={onRetry} />
     </View>
   );
 }
@@ -382,6 +405,7 @@ export function Stepper({
         accessibilityRole="button"
         accessibilityLabel={`Fewer ${label}`}
         disabled={value <= min}
+        hitSlop={4}
         onPress={() => onChange(value - 1)}
         style={({ pressed }) => [
           styles.stepperButton,
@@ -402,6 +426,7 @@ export function Stepper({
         accessibilityRole="button"
         accessibilityLabel={`More ${label}`}
         disabled={value >= max}
+        hitSlop={4}
         onPress={() => onChange(value + 1)}
         style={({ pressed }) => [
           styles.stepperButton,
@@ -507,6 +532,7 @@ const styles = StyleSheet.create({
   notice: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
   noticeBody: { flex: 1, gap: Spacing.one },
   field: { gap: 6 },
+  loadError: { gap: Spacing.two, alignItems: 'flex-start' },
   input: {
     minHeight: 48,
     borderWidth: 1,

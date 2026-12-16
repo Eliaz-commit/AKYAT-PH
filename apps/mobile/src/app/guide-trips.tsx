@@ -14,7 +14,16 @@ import {
 import { PressableScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { TrailImage } from '@/components/trail-image';
-import { Badge, Button, Card, Field, Icon, IconTile, SectionTitle } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Field,
+  Icon,
+  IconTile,
+  LoadError,
+  SectionTitle,
+} from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
@@ -77,9 +86,7 @@ export default function GuideTripsScreen() {
         }>
         {!data ? (
           loader.error ? (
-            <ThemedText themeColor="textSecondary">
-              Your guide trips couldn&apos;t load. Pull down to try again.
-            </ThemedText>
+            <LoadError onRetry={loader.refresh}>Your guide trips couldn&apos;t load.</LoadError>
           ) : (
             <ActivityIndicator style={styles.loading} />
           )

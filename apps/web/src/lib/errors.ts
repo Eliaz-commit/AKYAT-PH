@@ -8,6 +8,7 @@ const MESSAGES: Record<string, string> = {
   invalid_party_size: "A booking holds 1 to 10 hikers.",
   not_bookable: "This trip is no longer open for booking.",
   seats_unavailable: "Not enough seats are left on this trip.",
+  invalid_birthdate: "Check each hiker's birthdate. It can't be in the future.",
   not_payable: "This booking can no longer be paid.",
   refund_required: "Your hold ran out and the seats were taken. Any payment will be refunded.",
   mock_disabled: "Payment isn't available right now. Try again later.",

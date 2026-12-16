@@ -32,7 +32,7 @@ import { ClimbStats, ProfileCard, ProfileLandscape } from '@/components/profile-
 import { ThemedText } from '@/components/themed-text';
 import { masl, place, TrailLink } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
-import { AppHeader, Button, Field, Icon, Notice } from '@/components/ui';
+import { AppHeader, Button, Field, Icon, LoadError, Notice } from '@/components/ui';
 import {
   BottomTabInset,
   Colors,
@@ -45,7 +45,7 @@ import { must, useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
 import { GOOGLE_ENABLED, signInWithGoogle } from '@/lib/auth';
 import { BOOKING_STATUS } from '@/lib/booking-status';
-import { errorMessage } from '@/lib/errors';
+import { authErrorMessage, errorMessage } from '@/lib/errors';
 import { badgeProgress, climbTotals } from '@/lib/badges';
 import { dateRange, daysBetween, monthYear, plural } from '@/lib/format';
 import { useSavedTrails } from '@/lib/saved';
@@ -160,9 +160,7 @@ function Profile({ userId, email }: { userId: string; email: string }) {
           <RefreshControl refreshing={loader.refreshing} onRefresh={loader.refresh} />
         }>
         <ProfileHeader />
-        <ThemedText themeColor="textSecondary">
-          Your profile couldn&apos;t load. Pull down to try again.
-        </ThemedText>
+        <LoadError onRetry={loader.refresh}>Your profile couldn&apos;t load.</LoadError>
       </ScrollView>
     ) : (
       <View style={styles.content}>
@@ -468,14 +466,14 @@ function AuthForm() {
     setBusy(true);
     if (mode === 'sign-in') {
       const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
-      if (authError) setError("That email and password don't match an account.");
+      if (authError) setError(authErrorMessage(authError));
     } else {
       const { data, error: authError } = await supabase.auth.signUp({
         email,
         password,
         options: { data: { full_name: fullName.trim() } },
       });
-      if (authError) setError(authError.message);
+      if (authError) setError(authErrorMessage(authError));
       else if (!data.session) setNotice('Check your email for a link to finish signing up.');
     }
     setBusy(false);
@@ -566,6 +564,7 @@ function AuthForm() {
 
       <Pressable
         accessibilityRole="button"
+        hitSlop={14}
         onPress={() => {
           setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in');
           setError(null);
@@ -659,5 +658,11 @@ const styles = StyleSheet.create({
   welcome: { alignItems: 'center', gap: Spacing.two },
   divider: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
   rule: { flex: 1, height: StyleSheet.hairlineWidth },
-  forgot: { alignSelf: 'flex-end', marginTop: -Spacing.one },
+  // Padding gives a 48 dp touch area; the negative margins keep the link where it was.
+  forgot: {
+    alignSelf: 'flex-end',
+    paddingVertical: 14,
+    marginTop: -Spacing.one - 14,
+    marginBottom: -14,
+  },
 });

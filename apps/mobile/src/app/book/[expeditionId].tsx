@@ -5,7 +5,7 @@ import {
   holdSeatsInputSchema,
 } from '@akyatph/schemas';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -14,6 +14,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 
 import { CountUp, haptic } from '@/components/motion';
@@ -56,13 +57,7 @@ const EMPTY_HIKER: Hiker = {
   emergencyContactPhone: '',
 };
 
-const FIELD_LABEL: Record<string, string> = {
-  fullName: 'full name',
-  birthdate: 'birthdate',
-  phone: 'mobile number',
-  emergencyContactName: 'emergency contact',
-  emergencyContactPhone: 'emergency contact number',
-};
+type HikerErrors = Partial<Record<keyof Hiker, string>>;
 
 async function fetchTrip(expeditionId: string, userId: string) {
   const [trip, profile] = await Promise.all([
@@ -115,7 +110,13 @@ function BookingForm({ expeditionId, userId }: { expeditionId: string; userId: s
   const [hikers, setHikers] = useState<Hiker[] | null>(null);
   const [consent, setConsent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [errors, setErrors] = useState<HikerErrors[]>([]);
   const [busy, setBusy] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+  // Where each hiker card and the consent box sit in the scroll view, to scroll to an error.
+  const hikerY = useRef<number[]>([]);
+  const consentY = useRef(0);
+  const scrollTo = (y: number) => scroll.current?.scrollTo({ y: Math.max(0, y - Spacing.three) });
 
   if (loading) return <Centered loading />;
   if (error || !data?.trip) {
@@ -145,8 +146,11 @@ function BookingForm({ expeditionId, userId }: { expeditionId: string; userId: s
   const maxParty = Math.max(1, Math.min(seatsLeft, MAX_PARTY_SIZE));
   const total = trip.price_php * party.length;
 
-  const update = (index: number, field: keyof Hiker, value: string) =>
+  const update = (index: number, field: keyof Hiker, value: string) => {
     setHikers(party.map((h, i) => (i === index ? { ...h, [field]: value } : h)));
+    if (errors[index]?.[field])
+      setErrors(errors.map((e, i) => (i === index ? { ...e, [field]: undefined } : e)));
+  };
 
   const resize = (count: number) =>
     setHikers(
@@ -157,6 +161,7 @@ function BookingForm({ expeditionId, userId }: { expeditionId: string; userId: s
 
   async function submit() {
     setProblem(null);
+    setErrors([]);
     const parsed = holdSeatsInputSchema.safeParse({
       expeditionId: trip!.id,
       consent,
@@ -170,15 +175,23 @@ function BookingForm({ expeditionId, userId }: { expeditionId: string; userId: s
       })),
     });
     if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      const [, index, field] = issue.path;
-      setProblem(
-        typeof index === 'number' && typeof field === 'string'
-          ? `Hiker ${index + 1}, ${FIELD_LABEL[field] ?? field}: ${
-              field === 'birthdate' ? 'use YYYY-MM-DD, like 1998-04-12' : issue.message
-            }`
-          : issue.message,
-      );
+      // Show every field's error under that field, then scroll to the first one.
+      const next: HikerErrors[] = party.map(() => ({}));
+      let firstHiker: number | null = null;
+      for (const issue of parsed.error.issues) {
+        const [, index, field] = issue.path;
+        if (typeof index === 'number' && typeof field === 'string' && next[index]) {
+          next[index][field as keyof Hiker] ??= issue.message;
+          firstHiker = Math.min(firstHiker ?? index, index);
+        }
+      }
+      setErrors(next);
+      if (firstHiker !== null) {
+        scrollTo(hikerY.current[firstHiker] ?? 0);
+      } else {
+        setProblem(parsed.error.issues[0].message);
+        scrollTo(consentY.current);
+      }
       return;
     }
 
@@ -198,6 +211,7 @@ function BookingForm({ expeditionId, userId }: { expeditionId: string; userId: s
     setBusy(false);
     if (holdError || !booking) {
       setProblem(errorMessage(holdError));
+      scroll.current?.scrollToEnd();
       return;
     }
     haptic.tap();
@@ -211,6 +225,7 @@ function BookingForm({ expeditionId, userId }: { expeditionId: string; userId: s
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.flexFull}>
         <ScrollView
+          ref={scroll}
           style={styles.scroll}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled">
@@ -314,72 +329,88 @@ function BookingForm({ expeditionId, userId }: { expeditionId: string; userId: s
 
           <SectionTitle icon="account-group-outline">Who&apos;s climbing</SectionTitle>
           {party.map((hiker, i) => (
-            <Card key={i} style={styles.hiker}>
-              <View style={styles.spread}>
-                <View style={styles.row}>
-                  <Avatar name={hiker.fullName || String(i + 1)} size={36} />
-                  <ThemedText type="headlineSm" themeColor="textHeading">
-                    {i === 0 ? 'You (booker)' : `Hiker ${i + 1}`}
-                  </ThemedText>
-                </View>
-                {i > 0 ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove hiker ${i + 1}`}
-                    hitSlop={8}
-                    onPress={() => setHikers(party.filter((_, j) => j !== i))}>
-                    <ThemedText type="smallStrong" themeColor="accent">
-                      Remove
+            <View
+              key={i}
+              onLayout={(e) => {
+                hikerY.current[i] = e.nativeEvent.layout.y;
+              }}>
+              <Card style={styles.hiker}>
+                <View style={styles.spread}>
+                  <View style={styles.row}>
+                    <Avatar name={hiker.fullName || String(i + 1)} size={36} />
+                    <ThemedText type="headlineSm" themeColor="textHeading">
+                      {i === 0 ? 'You (booker)' : `Hiker ${i + 1}`}
                     </ThemedText>
-                  </Pressable>
-                ) : null}
-              </View>
-              <Field
-                label="Full name (as on ID)"
-                value={hiker.fullName}
-                onChangeText={(v) => update(i, 'fullName', v)}
-                autoComplete={i === 0 ? 'name' : 'off'}
-              />
-              <Field
-                label="Birthdate"
-                placeholder="YYYY-MM-DD"
-                value={hiker.birthdate}
-                onChangeText={(v) => update(i, 'birthdate', v)}
-                keyboardType="numbers-and-punctuation"
-                maxLength={10}
-              />
-              <Field
-                label="Mobile number (optional)"
-                placeholder="09171234567"
-                value={hiker.phone}
-                onChangeText={(v) => update(i, 'phone', v)}
-                keyboardType="phone-pad"
-              />
-              <Field
-                label="Emergency contact"
-                value={hiker.emergencyContactName}
-                onChangeText={(v) => update(i, 'emergencyContactName', v)}
-              />
-              <Field
-                label="Emergency contact number"
-                placeholder="09171234567"
-                value={hiker.emergencyContactPhone}
-                onChangeText={(v) => update(i, 'emergencyContactPhone', v)}
-                keyboardType="phone-pad"
-              />
-            </Card>
+                  </View>
+                  {i > 0 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove hiker ${i + 1}`}
+                      hitSlop={8}
+                      onPress={() => setHikers(party.filter((_, j) => j !== i))}>
+                      <ThemedText type="smallStrong" themeColor="accent">
+                        Remove
+                      </ThemedText>
+                    </Pressable>
+                  ) : null}
+                </View>
+                <Field
+                  label="Full name (as on ID)"
+                  value={hiker.fullName}
+                  onChangeText={(v) => update(i, 'fullName', v)}
+                  error={errors[i]?.fullName}
+                  autoComplete={i === 0 ? 'name' : 'off'}
+                />
+                <Field
+                  label="Birthdate"
+                  placeholder="YYYY-MM-DD"
+                  value={hiker.birthdate}
+                  onChangeText={(v) => update(i, 'birthdate', v)}
+                  error={errors[i]?.birthdate}
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={10}
+                />
+                <Field
+                  label="Mobile number (optional)"
+                  placeholder="09171234567"
+                  value={hiker.phone}
+                  onChangeText={(v) => update(i, 'phone', v)}
+                  error={errors[i]?.phone}
+                  keyboardType="phone-pad"
+                />
+                <Field
+                  label="Emergency contact"
+                  value={hiker.emergencyContactName}
+                  onChangeText={(v) => update(i, 'emergencyContactName', v)}
+                  error={errors[i]?.emergencyContactName}
+                />
+                <Field
+                  label="Emergency contact number"
+                  placeholder="09171234567"
+                  value={hiker.emergencyContactPhone}
+                  onChangeText={(v) => update(i, 'emergencyContactPhone', v)}
+                  keyboardType="phone-pad"
+                  error={errors[i]?.emergencyContactPhone}
+                />
+              </Card>
+            </View>
           ))}
 
-          <Card>
-            <Checkbox checked={consent} onChange={setConsent}>
-              <ThemedText type="small" themeColor="textSecondary">
-                I agree that AkyatPH and {trip.operator.name} may use these hikers&apos; names,
-                birthdates, contact details, and medical certificates to arrange this trip and its
-                permits, under the Data Privacy Act (RA 10173). Medical files are deleted{' '}
-                {MEDICAL_RETENTION_DAYS} days after the climb.
-              </ThemedText>
-            </Checkbox>
-          </Card>
+          <View
+            onLayout={(e) => {
+              consentY.current = e.nativeEvent.layout.y;
+            }}>
+            <Card>
+              <Checkbox checked={consent} onChange={setConsent}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  I agree that AkyatPH and {trip.operator.name} may use these hikers&apos; names,
+                  birthdates, contact details, and medical certificates to arrange this trip and its
+                  permits, under the Data Privacy Act (RA 10173). Medical files are deleted{' '}
+                  {MEDICAL_RETENTION_DAYS} days after the climb.
+                </ThemedText>
+              </Checkbox>
+            </Card>
+          </View>
 
           <Card style={styles.fare}>
             <View style={styles.spread}>

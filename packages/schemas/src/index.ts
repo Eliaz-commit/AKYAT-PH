@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_PARTY_SIZE, TRAIL_STATUSES, WAYPOINT_KINDS } from "./constants";
+import { manilaToday } from "./dates";
 
 export * from "./constants";
 export * from "./badges";
@@ -12,13 +13,13 @@ export const phPhoneSchema = z
   .regex(/^(\+63|0)9\d{9}$/, "Use a PH mobile number, like 09171234567");
 
 export const signInSchema = z.object({
-  email: z.email(),
+  email: z.email("Enter a valid email address"),
   password: z.string().min(8, "At least 8 characters"),
 });
 export type SignInInput = z.infer<typeof signInSchema>;
 
 export const signUpSchema = signInSchema.extend({
-  fullName: z.string().trim().min(2).max(120),
+  fullName: z.string().trim().min(2, "Enter your full name").max(120),
 });
 export type SignUpInput = z.infer<typeof signUpSchema>;
 
@@ -36,11 +37,20 @@ export const profileInputSchema = z.object({
 });
 export type ProfileInput = z.infer<typeof profileInputSchema>;
 
+// A real birthdate: not in the future and not over 120 years ago. hold_seats checks the same.
+export const birthdateSchema = z.iso
+  .date({ error: "Use YYYY-MM-DD, like 1998-04-12" })
+  .refine((d) => d <= manilaToday(), "Birthdate can't be in the future")
+  .refine((d) => {
+    const today = manilaToday();
+    return d >= `${Number(today.slice(0, 4)) - 120}${today.slice(4)}`;
+  }, "Check the year of birth");
+
 export const participantInputSchema = z.object({
-  fullName: z.string().trim().min(2).max(120),
-  birthdate: z.iso.date(),
+  fullName: z.string().trim().min(2, "Enter the full name on their ID").max(120),
+  birthdate: birthdateSchema,
   phone: phPhoneSchema.optional(),
-  emergencyContactName: z.string().trim().min(2).max(120),
+  emergencyContactName: z.string().trim().min(2, "Enter an emergency contact's name").max(120),
   emergencyContactPhone: phPhoneSchema,
   isBooker: z.boolean().default(false),
 });

@@ -18,7 +18,7 @@ import { NotificationBell } from '@/components/notification-bell';
 import { ThemedText } from '@/components/themed-text';
 import { place } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
-import { AppHeader, Badge, Button, Card, Icon, IconTile } from '@/components/ui';
+import { AppHeader, Badge, Button, Card, Icon, IconTile, LoadError } from '@/components/ui';
 import { BottomTabInset, MaxContentWidth, PageGutter, Radius, Spacing } from '@/constants/theme';
 import { must, useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
@@ -131,9 +131,7 @@ export default function BookingsScreen() {
           )}
           ListEmptyComponent={
             bookings.error ? (
-              <ThemedText themeColor="textSecondary">
-                Bookings couldn&apos;t load. Pull down to try again.
-              </ThemedText>
+              <LoadError onRetry={bookings.refresh}>Bookings couldn&apos;t load.</LoadError>
             ) : bookings.loading ? (
               <View style={styles.placeholder}>
                 {[0, 1, 2].map((i) => (

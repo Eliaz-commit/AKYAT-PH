@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Field, Icon, Notice, type IconName } from '@/components/ui';
+import { Button, Card, Field, Icon, LoadError, Notice, type IconName } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useLoader } from '@/hooks/use-loader';
 import { useTheme } from '@/hooks/use-theme';
@@ -95,9 +95,7 @@ export default function DeleteAccountScreen() {
 
         {!list ? (
           blockers.error ? (
-            <ThemedText themeColor="textSecondary">
-              We couldn&apos;t check your account. Pull down to try again.
-            </ThemedText>
+            <LoadError onRetry={blockers.refresh}>We couldn&apos;t check your account.</LoadError>
           ) : (
             <ActivityIndicator />
           )

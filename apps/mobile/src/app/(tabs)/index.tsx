@@ -37,7 +37,7 @@ import {
   type TrailSummary,
   type TripSummary,
 } from '@/components/trail-card';
-import { AppHeader, Badge, Button, Icon, Notice, type IconName } from '@/components/ui';
+import { AppHeader, Badge, Button, Icon, LoadError, Notice, type IconName } from '@/components/ui';
 import {
   BottomTabInset,
   MaxContentWidth,
@@ -356,7 +356,7 @@ export default function DiscoverScreen() {
             </View>
           ) : catalog.error ? (
             <Notice icon="wifi-off" tone="warning" title="Trails couldn't load">
-              Pull down to try again.
+              <LoadError onRetry={catalog.refresh}>Check your connection.</LoadError>
             </Notice>
           ) : (
             <>
