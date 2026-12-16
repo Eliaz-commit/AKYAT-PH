@@ -87,6 +87,8 @@ export const NOTIFICATION_KINDS = [
   "post_reported",
   "trip_overdue",
   "trip_returned",
+  "payment_refunded",
+  "refund_failed",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

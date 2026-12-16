@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FileUp, Star, Timer, TimerOff } from "lucide-react";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { useNowSeconds } from "@/lib/use-now";
@@ -15,14 +15,18 @@ export function HoldCard({
   seats,
   total,
   trailSlug,
+  testMode,
 }: {
   bookingId: string;
   holdExpiresAt: string | null;
   seats: number;
   total: number;
   trailSlug: string;
+  testMode: boolean;
 }) {
   const now = useNowSeconds();
+  // Back from PayMongo's checkout: BookingLive refreshes the page when the webhook lands.
+  const confirming = useSearchParams().has("paid");
   // Unknown until the browser's clock is read, so the server and first render agree.
   const secondsLeft =
     now === null ? null : holdExpiresAt ? Date.parse(holdExpiresAt) / 1000 - now : 0;
@@ -52,9 +56,11 @@ export function HoldCard({
         <>
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs font-bold tracking-[0.08em] uppercase">Step 2 of 2 · Payment</p>
-            <span className="rounded-full bg-white/70 px-2.5 py-0.5 text-xs font-bold">
-              Test mode
-            </span>
+            {testMode && (
+              <span className="rounded-full bg-white/70 px-2.5 py-0.5 text-xs font-bold">
+                Test mode
+              </span>
+            )}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-4">
             <Timer className="size-9 shrink-0" aria-hidden />
@@ -68,19 +74,26 @@ export function HoldCard({
                 Pay before the timer ends to confirm {plural(seats, "seat")}.
               </p>
             </div>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() =>
-                startTransition(async () => {
-                  const result = await payBooking(bookingId);
-                  setProblem(result.error);
-                })
-              }
-              className="press h-12 rounded-full bg-terracotta px-6 font-semibold text-white hover:bg-terracotta-hover disabled:opacity-60"
-            >
-              {pending ? "Paying…" : `Pay ${peso(total)}`}
-            </button>
+            {confirming ? (
+              <p role="status" className="font-semibold">
+                Confirming your payment…
+              </p>
+            ) : (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  startTransition(async () => {
+                    const result = await payBooking(bookingId);
+                    // Nothing comes back when the action sends the browser to PayMongo.
+                    setProblem(result?.error);
+                  })
+                }
+                className="press h-12 rounded-full bg-terracotta px-6 font-semibold text-white hover:bg-terracotta-hover disabled:opacity-60"
+              >
+                {pending ? "Paying…" : `Pay ${peso(total)}`}
+              </button>
+            )}
           </div>
         </>
       )}

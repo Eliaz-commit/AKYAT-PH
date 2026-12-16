@@ -59,12 +59,21 @@ async function load(id: string, userId: string) {
     .maybeSingle();
   if (!booking?.expeditions?.trails) return null;
 
-  const { data: permit } = await supabase
-    .from("permits")
-    .select("stage, rejected_reason, cleared_at, permit_events (to_stage, created_at)")
-    .eq("expedition_id", booking.expeditions.id)
-    .maybeSingle();
-  return { booking, trip: booking.expeditions, trail: booking.expeditions.trails, permit };
+  const [{ data: permit }, { data: config }] = await Promise.all([
+    supabase
+      .from("permits")
+      .select("stage, rejected_reason, cleared_at, permit_events (to_stage, created_at)")
+      .eq("expedition_id", booking.expeditions.id)
+      .maybeSingle(),
+    supabase.from("app_config").select("payments_mode").single(),
+  ]);
+  return {
+    booking,
+    trip: booking.expeditions,
+    trail: booking.expeditions.trails,
+    permit,
+    paymentsTestMode: config?.payments_mode !== "live",
+  };
 }
 
 async function Booking({ params }: Pick<PageProps<"/bookings/[id]">, "params">) {
@@ -72,10 +81,12 @@ async function Booking({ params }: Pick<PageProps<"/bookings/[id]">, "params">) 
   const user = await requireUser(`/bookings/${id}`);
   const data = await load(id, user.id);
   if (!data) notFound();
-  const { booking, trip, trail, permit } = data;
+  const { booking, trip, trail, permit, paymentsTestMode } = data;
   const active = booking.status === "held" || booking.status === "confirmed";
   const paid = booking.payments.some((p) => p.status === "succeeded");
   const refunded = booking.payments.some((p) => p.status === "refunded");
+  // A PayMongo payment stays paid until its refund lands, days after a cancellation.
+  const refunding = paid && (booking.status === "cancelled" || booking.status === "expired");
   const testMode = booking.payments.some((p) => p.provider === "mock");
   const operator = trip.operators;
 
@@ -142,6 +153,7 @@ async function Booking({ params }: Pick<PageProps<"/bookings/[id]">, "params">) 
           seats={booking.seats}
           total={Number(booking.total_php)}
           trailSlug={trail.slug}
+          testMode={paymentsTestMode}
         />
       )}
 
@@ -258,7 +270,10 @@ async function Booking({ params }: Pick<PageProps<"/bookings/[id]">, "params">) 
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 font-headline text-2xl font-bold text-ink">
             {peso(Number(booking.total_php))}
-            {paid && !refunded && <span className="text-sm font-semibold text-primary">Paid</span>}
+            {paid && !refunded && !refunding && (
+              <span className="text-sm font-semibold text-primary">Paid</span>
+            )}
+            {refunding && <span className="text-sm font-semibold text-muted">Refund on the way</span>}
             {refunded && <span className="text-sm font-semibold text-muted">Refunded</span>}
           </p>
           <p className="text-sm text-muted">{plural(booking.seats, "hiker")}, all fees included</p>

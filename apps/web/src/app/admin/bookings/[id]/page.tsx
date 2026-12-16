@@ -30,7 +30,7 @@ async function AdminBooking({ params }: Pick<PageProps<"/admin/bookings/[id]">, 
         `id, reference, status, seats, total_php, created_at, confirmed_at, cancelled_at, cancel_reason,
          expeditions (title, start_date, end_date, operators (name)),
          participants (id, full_name, is_booker, created_at),
-         payments (provider, provider_ref, amount_php, status, paid_at, refunded_at)`,
+         payments (provider, provider_ref, amount_php, status, paid_at, refunded_at, refund_due_at, refund_error)`,
       )
       .eq("id", id)
       .order("created_at", { referencedTable: "participants" })
@@ -96,6 +96,15 @@ async function AdminBooking({ params }: Pick<PageProps<"/admin/bookings/[id]">, 
                           ? ` ${dateTime(p.paid_at)}`
                           : ""}
                     </span>
+                    {p.status === "succeeded" && p.refund_error && (
+                      <span className="w-full text-xs font-semibold text-danger">
+                        PayMongo refused the refund ({p.refund_error}). Refund it from the PayMongo
+                        dashboard.
+                      </span>
+                    )}
+                    {p.status === "succeeded" && p.refund_due_at && !p.refund_error && (
+                      <span className="w-full text-xs text-muted">Refund on the way.</span>
+                    )}
                   </li>
                 ))}
               </ul>

@@ -273,7 +273,8 @@ export function ClimbStats({
     {
       value: distance,
       label: 'Hiked (km)',
-      format: (n) => n.toFixed(1),
+      // "0" like the other stats before the first climb; one decimal after.
+      format: (n) => (n === 0 ? '0' : n.toFixed(1)),
     },
     { value: gain, label: 'Gain (m)' },
   ];

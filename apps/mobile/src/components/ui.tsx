@@ -1,7 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -17,6 +19,7 @@ import { AnimatedPressable, usePressFeedback } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Shadow, Spacing, Type, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { formatDate } from '@/lib/format';
 
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -345,6 +348,97 @@ export function Field({
   );
 }
 
+/** A YYYY-MM-DD date: the native date picker on phones, typed on the web (no picker there). */
+export function DateField({
+  label,
+  value,
+  onChange,
+  error,
+  minimumDate,
+  maximumDate,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string | null;
+  minimumDate?: Date;
+  maximumDate?: Date;
+}) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  if (Platform.OS === 'web') {
+    return (
+      <Field
+        label={label}
+        placeholder="YYYY-MM-DD"
+        value={value}
+        onChangeText={onChange}
+        error={error}
+        keyboardType="numbers-and-punctuation"
+        maxLength={10}
+      />
+    );
+  }
+  // Local midnight, so the picker opens on the stored day in any time zone.
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(`${value}T00:00:00`)
+    : new Date(2000, 0, 1);
+  const pick = (d: Date) =>
+    onChange(
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+    );
+  const show = () => {
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({
+        value: date,
+        mode: 'date',
+        minimumDate,
+        maximumDate,
+        onValueChange: (_, d) => pick(d),
+      });
+    } else setOpen((o) => !o);
+  };
+  return (
+    <View style={styles.field}>
+      <ThemedText type="smallStrong" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${value ? formatDate(value) : 'not set'}`}
+        accessibilityHint={error ?? 'Opens a date picker'}
+        onPress={show}
+        style={[
+          styles.dateInput,
+          {
+            borderColor: error ? theme.danger : open ? theme.primary : theme.inputBorder,
+            backgroundColor: theme.card,
+          },
+        ]}>
+        <ThemedText themeColor={value ? 'text' : 'textMuted'}>
+          {value ? formatDate(value) : 'Choose a date'}
+        </ThemedText>
+        <Icon name="calendar-month-outline" size={20} color="textMuted" />
+      </Pressable>
+      {open ? (
+        <DateTimePicker
+          value={date}
+          mode="date"
+          display="spinner"
+          minimumDate={minimumDate}
+          maximumDate={maximumDate}
+          onValueChange={(_, d) => pick(d)}
+        />
+      ) : null}
+      {error ? (
+        <ThemedText type="smallStrong" themeColor="danger" accessibilityLiveRegion="polite">
+          {error}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
 /** A list or screen that failed to load, with a button to try again. */
 export function LoadError({ children, onRetry }: { children: string; onRetry: () => void }) {
   return (
@@ -533,6 +627,15 @@ const styles = StyleSheet.create({
   noticeBody: { flex: 1, gap: Spacing.one },
   field: { gap: 6 },
   loadError: { gap: Spacing.two, alignItems: 'flex-start' },
+  dateInput: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   input: {
     minHeight: 48,
     borderWidth: 1,

@@ -434,6 +434,7 @@ function AuthForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
@@ -453,13 +454,17 @@ function AuthForm() {
 
   async function submit() {
     setError(null);
+    setFieldErrors({});
     setNotice(null);
     const parsed =
       mode === 'sign-in'
         ? signInSchema.safeParse({ email, password })
         : signUpSchema.safeParse({ email, password, fullName });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Check your details.');
+      // Each field shows its own first problem, under that field.
+      const next: Record<string, string> = {};
+      for (const issue of parsed.error.issues) next[String(issue.path[0])] ??= issue.message;
+      setFieldErrors(next);
       return;
     }
 
@@ -512,6 +517,7 @@ function AuthForm() {
             autoComplete="name"
             value={fullName}
             onChangeText={setFullName}
+            error={fieldErrors.fullName}
           />
         )}
         <Field
@@ -522,6 +528,7 @@ function AuthForm() {
           keyboardType="email-address"
           value={email}
           onChangeText={setEmail}
+          error={fieldErrors.email}
         />
         <Field
           label="Password"
@@ -530,7 +537,13 @@ function AuthForm() {
           secureTextEntry
           value={password}
           onChangeText={setPassword}
+          error={fieldErrors.password}
         />
+        {mode === 'sign-up' && !fieldErrors.password ? (
+          <ThemedText type="small" themeColor="textMuted" style={styles.passwordRule}>
+            At least 8 characters
+          </ThemedText>
+        ) : null}
         {mode === 'sign-in' ? (
           <ThemedText
             type="smallStrong"
@@ -568,6 +581,7 @@ function AuthForm() {
         onPress={() => {
           setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in');
           setError(null);
+          setFieldErrors({});
           setNotice(null);
         }}>
         <ThemedText type="smallStrong" themeColor="primary" style={styles.centerText}>
@@ -658,6 +672,7 @@ const styles = StyleSheet.create({
   welcome: { alignItems: 'center', gap: Spacing.two },
   divider: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
   rule: { flex: 1, height: StyleSheet.hairlineWidth },
+  passwordRule: { marginTop: -Spacing.two },
   // Padding gives a 48 dp touch area; the negative margins keep the link where it was.
   forgot: {
     alignSelf: 'flex-end',

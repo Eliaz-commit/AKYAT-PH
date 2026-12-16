@@ -5,6 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui';
 import { Colors, MaxContentWidth, PageGutter, Spacing } from '@/constants/theme';
+import { useLoader } from '@/hooks/use-loader';
+import { confirm } from '@/lib/confirm';
+import { fetchGuideRecords } from '@/lib/guide';
 import { disablePush } from '@/lib/push';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -28,7 +31,17 @@ export default function Settings() {
   const { session, loading } = useSession();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const userId = session?.user.id ?? null;
+  // Only guides get the guide section; everyone else gets one quiet link to add a code.
+  const guide = useLoader(userId, () => fetchGuideRecords(userId!));
+  const isGuide = !!guide.data?.length;
   async function signOut() {
+    if (
+      !(await confirm('Sign out?', 'You can sign back in any time.', 'Sign out', {
+        cancel: 'Stay signed in',
+      }))
+    )
+      return;
     setBusy(true);
     setFailed(false);
     try {
@@ -81,13 +94,15 @@ export default function Settings() {
             onPress={() => router.push('/settings/offline')}
           />
         </View>
-        <View>
-          <ThemedText type="headlineSm" style={styles.heading}>
-            For guides
-          </ThemedText>
-          <Row label="Guide trips" icon="hiking" onPress={() => router.push('/guide-trips')} />
-        </View>
-        <View>
+        {isGuide ? (
+          <View>
+            <ThemedText type="headlineSm" style={styles.heading}>
+              For guides
+            </ThemedText>
+            <Row label="Guide trips" icon="hiking" onPress={() => router.push('/guide-trips')} />
+          </View>
+        ) : null}
+        <View style={styles.signOutGroup}>
           <Pressable
             accessibilityRole="button"
             disabled={busy}
@@ -102,6 +117,16 @@ export default function Settings() {
             <ThemedText themeColor="danger" type="small">
               Couldn’t sign out. Try again.
             </ThemedText>
+          ) : null}
+          {guide.data && !isGuide ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => router.push('/guide-trips')}
+              style={({ pressed }) => [styles.guideLink, pressed && styles.pressed]}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Guiding for an operator? Add your guide code
+              </ThemedText>
+            </Pressable>
           ) : null}
         </View>
       </ScrollView>
@@ -120,6 +145,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   signOut: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48 },
+  signOutGroup: { marginTop: Spacing.four },
+  guideLink: { minHeight: 48, justifyContent: 'center' },
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
   heading: { marginBottom: 4 },

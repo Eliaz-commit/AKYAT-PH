@@ -424,6 +424,19 @@ verify_jwt = false
 [functions.send-push-notifications]
 verify_jwt = false
 
+# Runs payable_booking() as the caller through PostgREST, which checks the JWT, like
+# identify-plant. The gateway check would also reject the browser's CORS preflight.
+[functions.create-checkout]
+verify_jwt = false
+
+# PayMongo isn't a Supabase user. The function checks PayMongo's signature instead.
+[functions.paymongo-webhook]
+verify_jwt = false
+
+# pg_cron calls this with the project's secret key (migration 20261216000300).
+[functions.paymongo-refunds]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

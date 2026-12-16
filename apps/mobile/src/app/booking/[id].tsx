@@ -46,7 +46,7 @@ import { confirm } from '@/lib/confirm';
 import { errorMessage } from '@/lib/errors';
 import { countdown, dateRange, meetingTime, peso, plural, shortDate } from '@/lib/format';
 import { uploadMedicalCertificate } from '@/lib/medical';
-import { PAYMENTS_TEST_MODE, payForBooking } from '@/lib/payments';
+import { payForBooking, paymentsTestMode } from '@/lib/payments';
 import { supabase } from '@/lib/supabase';
 
 async function fetchBooking(id: string) {
@@ -61,14 +61,16 @@ async function fetchBooking(id: string) {
       .maybeSingle(),
   );
   if (!booking) return null;
-  const permit = must(
-    await supabase
+  const [permit, testMode] = await Promise.all([
+    supabase
       .from('permits')
       .select('stage, rejected_reason, cleared_at, permit_events(to_stage, created_at)')
       .eq('expedition_id', booking.expedition.id)
-      .maybeSingle(),
-  );
-  return { booking, permit };
+      .maybeSingle()
+      .then(must),
+    paymentsTestMode(),
+  ]);
+  return { booking, permit, testMode };
 }
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof fetchBooking>>>;
@@ -128,7 +130,7 @@ export default function BookingScreen() {
     );
   }
 
-  const { booking, permit } = data;
+  const { booking, permit, testMode } = data;
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Stack.Screen
@@ -160,14 +162,19 @@ export default function BookingScreen() {
         {booking.status === 'held' ? (
           <HoldCard
             booking={booking}
-            onPaid={() => {
-              haptic.success();
+            testMode={testMode}
+            onPaid={(confirmed) => {
+              // After a PayMongo checkout, "you're booked" shows once the webhook lands.
+              if (confirmed) haptic.success();
               setJustPaid(true);
               reload();
             }}
           />
         ) : null}
-        {permit && booking.status !== 'held' && booking.status !== 'expired' ? (
+        {/* A cancelled or refunded booking hides the live tracker, unless the permit's rejection caused it. */}
+        {permit &&
+        (permit.stage === 'rejected' ||
+          ['confirmed', 'checked_in', 'completed'].includes(booking.status)) ? (
           <PermitTimeline permit={permit} />
         ) : null}
         <Group booking={booking} onChanged={reload} />
@@ -382,7 +389,15 @@ function useSecondsLeft(until: string | null) {
   return until ? (new Date(until).getTime() - now) / 1000 : 0;
 }
 
-function HoldCard({ booking, onPaid }: { booking: Booking; onPaid: () => void }) {
+function HoldCard({
+  booking,
+  testMode,
+  onPaid,
+}: {
+  booking: Booking;
+  testMode: boolean;
+  onPaid: (confirmed: boolean) => void;
+}) {
   const theme = useTheme();
   const secondsLeft = useSecondsLeft(booking.hold_expires_at);
   const [busy, setBusy] = useState(false);
@@ -393,8 +408,7 @@ function HoldCard({ booking, onPaid }: { booking: Booking; onPaid: () => void })
     setBusy(true);
     setProblem(null);
     try {
-      await payForBooking(booking.id);
-      onPaid();
+      onPaid(await payForBooking(booking.id));
     } catch (e) {
       setProblem(errorMessage(e));
     } finally {
@@ -434,7 +448,7 @@ function HoldCard({ booking, onPaid }: { booking: Booking; onPaid: () => void })
             <ThemedText type="label" themeColor="warmText">
               STEP 2 OF 2 · PAYMENT
             </ThemedText>
-            {PAYMENTS_TEST_MODE ? <Badge label="Test mode" /> : null}
+            {testMode ? <Badge label="Test mode" /> : null}
           </View>
           <View style={styles.row}>
             <IconTile name="timer-sand" background="warm" size={44} />
@@ -844,6 +858,8 @@ function Essentials({ booking }: { booking: Booking }) {
 function Payment({ booking }: { booking: Booking }) {
   const paid = booking.payments.find((p) => p.status === 'succeeded');
   const refunded = booking.payments.find((p) => p.status === 'refunded');
+  // A PayMongo payment stays paid until its refund lands, days after a cancellation.
+  const refunding = paid && (booking.status === 'cancelled' || booking.status === 'expired');
   const testMode = booking.payments.some((p) => p.provider === 'mock');
   return (
     <Card style={styles.payment}>
@@ -853,13 +869,18 @@ function Payment({ booking }: { booking: Booking }) {
           <ThemedText type="price" themeColor="textHeading">
             {peso(booking.total_php)}
           </ThemedText>
-          {paid ? (
+          {paid && !refunding ? (
             <View style={styles.row}>
               <Icon name="check-circle-outline" size={16} color="success" />
               <ThemedText type="smallStrong" themeColor="success">
                 Paid
               </ThemedText>
             </View>
+          ) : null}
+          {refunding ? (
+            <ThemedText type="smallStrong" themeColor="textMuted">
+              Refund on the way
+            </ThemedText>
           ) : null}
           {refunded ? (
             <ThemedText type="smallStrong" themeColor="textMuted">

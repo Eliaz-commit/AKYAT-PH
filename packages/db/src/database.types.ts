@@ -959,6 +959,10 @@ export type Database = {
           paid_at: string | null
           provider: string
           provider_ref: string
+          refund_attempted_at: string | null
+          refund_due_at: string | null
+          refund_error: string | null
+          refund_ref: string | null
           refunded_at: string | null
           status: Database["public"]["Enums"]["payment_status"]
         }
@@ -971,6 +975,10 @@ export type Database = {
           paid_at?: string | null
           provider: string
           provider_ref: string
+          refund_attempted_at?: string | null
+          refund_due_at?: string | null
+          refund_error?: string | null
+          refund_ref?: string | null
           refunded_at?: string | null
           status?: Database["public"]["Enums"]["payment_status"]
         }
@@ -982,6 +990,10 @@ export type Database = {
           paid_at?: string | null
           provider?: string
           provider_ref?: string
+          refund_attempted_at?: string | null
+          refund_due_at?: string | null
+          refund_error?: string | null
+          refund_ref?: string | null
           refunded_at?: string | null
           status?: Database["public"]["Enums"]["payment_status"]
         }
@@ -1694,6 +1706,8 @@ export type Database = {
           status: Database["public"]["Enums"]["trail_status"]
           summary: string | null
           summit: unknown
+          summit_lat: number | null
+          summit_lng: number | null
           trail_class: string | null
           typical_days: number
           updated_at: string
@@ -1719,6 +1733,8 @@ export type Database = {
           status?: Database["public"]["Enums"]["trail_status"]
           summary?: string | null
           summit?: unknown
+          summit_lat?: never
+          summit_lng?: never
           trail_class?: string | null
           typical_days?: number
           updated_at?: string
@@ -1743,6 +1759,8 @@ export type Database = {
           status?: Database["public"]["Enums"]["trail_status"]
           summary?: string | null
           summit?: unknown
+          summit_lat?: never
+          summit_lng?: never
           trail_class?: string | null
           typical_days?: number
           updated_at?: string
@@ -2013,6 +2031,14 @@ export type Database = {
           link: string
           title: string
           tokens: string[]
+        }[]
+      }
+      claim_paymongo_refunds: {
+        Args: { p_limit?: number }
+        Returns: {
+          amount_php: number
+          id: string
+          payment_ref: string
         }[]
       }
       claim_plant_identification: {
@@ -2447,6 +2473,16 @@ export type Database = {
         Args: { p_name: string }
         Returns: Record<string, unknown>
       }
+      payable_booking: {
+        Args: { p_booking_id: string }
+        Returns: {
+          amount_php: number
+          booking_reference: string
+          party_size: number
+          trail: string
+          trip: string
+        }[]
+      }
       pin_group_trip: {
         Args: { p_expedition: string; p_group: string; p_pin?: boolean }
         Returns: undefined
@@ -2462,6 +2498,23 @@ export type Database = {
         }[]
       }
       public_profile: { Args: { p_user: string }; Returns: Json }
+      record_paymongo_payment: {
+        Args: {
+          p_amount_php: number
+          p_booking_id: string
+          p_payment_ref: string
+        }
+        Returns: string
+      }
+      record_paymongo_refund: {
+        Args: {
+          p_error?: string
+          p_payment_ref: string
+          p_refund_ref?: string
+          p_status: string
+        }
+        Returns: undefined
+      }
       register_push_token: {
         Args: { p_platform: string; p_token: string }
         Returns: undefined
@@ -2510,6 +2563,10 @@ export type Database = {
         Returns: number
       }
       request_notification_pushes: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      request_paymongo_refunds: {
         Args: Record<PropertyKey, never>
         Returns: number
       }

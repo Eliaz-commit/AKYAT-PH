@@ -3,13 +3,14 @@
 import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { holdSeatsInputSchema, type HoldSeatsInput } from "@akyatph/schemas";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { requireUser } from "@/lib/auth";
 import { CATALOG_TAG } from "@/lib/catalog";
 import { errorMessage } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
 
-// The hiker's booking actions. hold_seats(), mock_pay(), cancel_booking(), and
-// submit_medical_clearance() check who's calling; these only pass the input along.
+// The hiker's booking actions. hold_seats(), mock_pay(), create-checkout, cancel_booking(),
+// and submit_medical_clearance() check who's calling; these only pass the input along.
 
 export type ActionResult = { error?: string };
 
@@ -36,10 +37,30 @@ export async function holdSeats(input: HoldSeatsInput): Promise<ActionResult> {
   redirect(`/bookings/${booking.id}`);
 }
 
-/** Pays through the payment provider. While payments run in test mode, that's mock_pay(). */
+/**
+ * Pays through the payment provider (ADR 0004). Live, that's PayMongo's checkout, which
+ * comes back to the booking once paid; its webhook confirms the booking. In test mode,
+ * mock_pay() confirms it at once.
+ */
 export async function payBooking(bookingId: string): Promise<ActionResult> {
   await requireUser(`/bookings/${bookingId}`);
   const supabase = await createClient();
+  const { data: config } = await supabase.from("app_config").select("payments_mode").single();
+  if (config?.payments_mode === "live") {
+    const { data, error } = await supabase.functions.invoke<{ url: string }>("create-checkout", {
+      body: { booking_id: bookingId, web: true },
+    });
+    if (error || !data) {
+      // The function answers { error: <hint> }, which errorMessage() explains.
+      const body =
+        error instanceof FunctionsHttpError
+          ? ((await (error.context as Response).json().catch(() => null)) as { error?: string } | null)
+          : null;
+      return { error: errorMessage({ hint: body?.error ?? "checkout_failed" }) };
+    }
+    redirect(data.url);
+  }
+
   const { error } = await supabase.rpc("mock_pay", { p_booking_id: bookingId });
   if (error) return { error: errorMessage(error) };
   refresh();

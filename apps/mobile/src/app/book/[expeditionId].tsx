@@ -27,6 +27,7 @@ import {
   Button,
   Card,
   Checkbox,
+  DateField,
   Field,
   Icon,
   IconTile,
@@ -58,6 +59,10 @@ const EMPTY_HIKER: Hiker = {
 };
 
 type HikerErrors = Partial<Record<keyof Hiker, string>>;
+
+// The schema refuses birthdates over 120 years ago; the picker stops there too.
+const now = new Date();
+const OLDEST_BIRTHDATE = new Date(now.getFullYear() - 120, now.getMonth(), now.getDate());
 
 async function fetchTrip(expeditionId: string, userId: string) {
   const [trip, profile] = await Promise.all([
@@ -95,7 +100,7 @@ export default function BookScreen() {
         <ThemedText themeColor="textSecondary" style={styles.centerText}>
           Your booking, permit status, and medical certificates live in your account.
         </ThemedText>
-        <Button label="Go to Profile" onPress={() => router.navigate('/account')} />
+        <Button label="Sign in" onPress={() => router.navigate('/account')} />
       </Centered>
     );
   }
@@ -361,14 +366,13 @@ function BookingForm({ expeditionId, userId }: { expeditionId: string; userId: s
                   error={errors[i]?.fullName}
                   autoComplete={i === 0 ? 'name' : 'off'}
                 />
-                <Field
+                <DateField
                   label="Birthdate"
-                  placeholder="YYYY-MM-DD"
                   value={hiker.birthdate}
-                  onChangeText={(v) => update(i, 'birthdate', v)}
+                  onChange={(v) => update(i, 'birthdate', v)}
                   error={errors[i]?.birthdate}
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={10}
+                  minimumDate={OLDEST_BIRTHDATE}
+                  maximumDate={new Date()}
                 />
                 <Field
                   label="Mobile number (optional)"

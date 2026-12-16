@@ -17,7 +17,7 @@ export async function fetchTrail(slug: string) {
     await supabase
       .from('trails')
       .select(
-        'id, slug, name, mountain, province, municipality, masl, difficulty, trail_class, typical_days, hours_to_summit, summary, status, source_url, elevation_profile, photo_path, waypoints(id, kind, name, sort_order, elevation_m, km_from_start)',
+        'id, slug, name, mountain, province, municipality, masl, difficulty, trail_class, typical_days, hours_to_summit, summary, status, source_url, elevation_profile, photo_path, summit_lat, summit_lng, waypoints(id, kind, name, sort_order, elevation_m, km_from_start)',
       )
       .eq('slug', slug)
       .order('sort_order', { referencedTable: 'waypoints' })

@@ -12,6 +12,8 @@ const MESSAGES: Record<string, string> = {
   not_payable: "This booking can no longer be paid.",
   refund_required: "Your hold ran out and the seats were taken. Any payment will be refunded.",
   mock_disabled: "Payment isn't available right now. Try again later.",
+  payments_unavailable: "Payment isn't available right now. Try again later.",
+  checkout_failed: "Payment couldn't start. Try again in a moment.",
   participant_not_found: "We couldn't find that hiker on your booking.",
   invalid_file_path: "The file didn't upload. Try again.",
   already_verified: "This certificate is already verified.",

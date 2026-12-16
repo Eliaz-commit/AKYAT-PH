@@ -184,6 +184,42 @@ Guides and staff check groups in at the jump-off, and now check the group out wh
 
 Hikers delete their own account from the account page on the website or from Profile in the app (`delete_my_account()`). It erases the profile, reviews, saved trails, posts and their photos, comments, follows, group memberships, phones registered for push, plant finds and their photos, notifications, and team memberships, and the hiker details (names, birthdates, contacts, clearances) on their bookings. The bookings and payments stay, without a booker, for the operator's accounts. A paid trip that hasn't finished blocks it (cancel it first), and so does being an operator's only owner; `account_deletion_blockers()` lists what's in the way. Unpaid holds are cancelled. The apps delete the plant and post photos through the Storage API first, since SQL can't delete storage files; the deleted hikers' medical certificates no longer have a participant, so the daily medical file purge removes them.
 
+### Payments
+
+Hikers pay on PayMongo's hosted checkout with GCash, Maya, or a card ([ADR 0004](docs/adr/0004-payments-paymongo.md)). The `create-checkout` Edge Function opens a checkout for a held booking, and only PayMongo's webhook (`paymongo-webhook`) confirms it. A payment that lands after the hold ran out takes the seats back if they're still free. Some payments can't be applied: the seats are gone, the booking was already paid, or the amount is off. Those are kept and refunded, and the hiker is told.
+
+Cancelling a paid booking refunds it in full, whether the hiker, the operator, or an admin cancels it, the trip is cancelled, or the permit is rejected. pg_cron asks `paymongo-refunds` to send each refund, and PayMongo's refund webhook marks the payment and the booking refunded. If PayMongo refuses a refund (past the payment method's refund window, for example), admins get a notification and refund it from the PayMongo dashboard.
+
+While `app_config.payments_mode` is `mock` (the default), bookings pay through the test provider instead (`mock_pay()`), and both apps show "Test mode". To take payments through PayMongo:
+
+1. Copy the secret key from the PayMongo dashboard's API keys page, and check that GCash, Maya, and cards are turned on. Test keys (`sk_test_…`) work right away with PayMongo's test payment methods; live keys need a verified business.
+2. Deploy the functions and store the key:
+
+   ```bash
+   pnpm exec supabase functions deploy create-checkout --use-api
+   pnpm exec supabase functions deploy paymongo-webhook --use-api
+   pnpm exec supabase functions deploy paymongo-refunds --use-api
+   pnpm exec supabase secrets set PAYMONGO_SECRET_KEY=<secret key>
+   ```
+
+3. Register the webhook once (in Git Bash), then store the `secret_key` from the response:
+
+   ```bash
+   curl https://api.paymongo.com/v1/webhooks -u "<secret key>:" -H "Content-Type: application/json" \
+     -d '{"data":{"attributes":{"url":"https://<project-ref>.supabase.co/functions/v1/paymongo-webhook","events":["checkout_session.payment.paid","payment.refund.updated","payment.refunded"]}}}'
+   pnpm exec supabase secrets set PAYMONGO_WEBHOOK_SECRET=<secret_key from the response>
+   ```
+
+4. Store the refund function's URL in Vault once (the `service_role_key` secret is the one the medical file purge uses):
+
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/paymongo-refunds', 'paymongo_refunds_url');
+   ```
+
+5. Set `PUBLIC_SITE_URL` to the website's address (the same as its `NEXT_PUBLIC_SITE_URL`) so the website's checkout comes back to the booking. Then turn PayMongo on from the SQL editor: `update public.app_config set payments_mode = 'live';`
+
+For live payments, do steps 2 and 3 again with the live key.
+
 ### Analytics and payouts
 
 `/operator/analytics` shows the whole team how trips sell, who checks in, and how hikers rate them, by month, trip, and trail (`operator_trip_stats()`).

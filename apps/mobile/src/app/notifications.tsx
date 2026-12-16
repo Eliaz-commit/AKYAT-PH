@@ -58,6 +58,8 @@ const KIND: Record<
   post_reported: { icon: 'flag-outline', background: 'dangerBackground', color: 'danger' },
   trip_overdue: { icon: 'alert-octagon-outline', background: 'dangerBackground', color: 'danger' },
   trip_returned: { icon: 'flag-checkered', background: 'primarySoft', color: 'primary' },
+  payment_refunded: { icon: 'cash-refund', background: 'warmBackground', color: 'warmText' },
+  refund_failed: { icon: 'cash-remove', background: 'dangerBackground', color: 'danger' },
 };
 
 export default function NotificationsScreen() {
@@ -148,6 +150,17 @@ export default function NotificationsScreen() {
         ListEmptyComponent={
           list.loading || sessionLoading ? (
             <ActivityIndicator style={styles.loading} />
+          ) : !userId ? (
+            <Card style={styles.empty}>
+              <IconTile name="bell-outline" size={56} background="primarySoft" color="primary" />
+              <ThemedText type="headlineSm" themeColor="textHeading">
+                Sign in to see notifications
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+                Booking confirmations and permit updates for your trips show up here.
+              </ThemedText>
+              <Button label="Sign in" onPress={() => router.navigate('/account')} />
+            </Card>
           ) : list.error ? (
             <LoadError onRetry={list.refresh}>Notifications couldn&apos;t load.</LoadError>
           ) : (

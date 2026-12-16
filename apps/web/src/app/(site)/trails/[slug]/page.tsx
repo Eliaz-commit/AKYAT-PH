@@ -7,6 +7,7 @@ import { DifficultyBadge } from "@/components/difficulty-badge";
 import { ElevationProfile, parseProfile, profileStats } from "@/components/elevation-profile";
 import { SaveTrailButton } from "@/components/save-trail-button";
 import { RatingSummary, Stars, averageRating } from "@/components/stars";
+import { TrailMap } from "@/components/trail-map";
 import { TrailPhoto } from "@/components/trail-photo";
 import { formatDate, place } from "@/lib/format";
 import { WAYPOINT_LABEL } from "@/lib/itinerary";
@@ -57,7 +58,7 @@ async function load(slug: string) {
     .from("trails")
     .select(
       `id, slug, name, mountain, province, municipality, masl, difficulty, trail_class, typical_days,
-       hours_to_summit, summary, status, source_url, elevation_profile, photo_path,
+       hours_to_summit, summary, status, source_url, elevation_profile, photo_path, summit_lat, summit_lng,
        waypoints (id, kind, name, sort_order, elevation_m, km_from_start)`,
     )
     .eq("slug", slug)
@@ -284,6 +285,10 @@ async function Trail({ params }: Pick<PageProps<"/trails/[slug]">, "params">) {
                 })}
               </ol>
             </section>
+          )}
+
+          {trail.summit_lat !== null && trail.summit_lng !== null && (
+            <TrailMap lat={trail.summit_lat} lng={trail.summit_lng} name={trail.name} />
           )}
         </TripPicker>
       </div>

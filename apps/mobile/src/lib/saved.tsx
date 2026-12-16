@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Alert } from 'react-native';
 
+import { confirm } from '@/lib/confirm';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
 type SavedTrails = {
   /** Ids of the trails the signed-in hiker saved. Empty when signed out. */
   ids: ReadonlySet<string>;
-  /** Saves or unsaves a trail. Signed out, it opens Profile to sign in. */
+  /** Saves or unsaves a trail. Signed out, it says why and offers to sign in. */
   toggle: (trailId: string) => void;
   /** Bumps whenever the hiker saves or unsaves, so lists can refetch. */
   version: number;
@@ -58,7 +59,12 @@ export function SavedTrailsProvider({ children }: { children: ReactNode }) {
   const toggle = useCallback(
     (trailId: string) => {
       if (!userId) {
-        router.navigate('/account');
+        void confirm(
+          'Sign in to save trails',
+          'Saved trails live in your account, so they follow you to every device.',
+          'Sign in',
+          { cancel: 'Not now', destructive: false },
+        ).then((yes) => yes && router.navigate('/account'));
         return;
       }
       const saving = !ids.has(trailId);

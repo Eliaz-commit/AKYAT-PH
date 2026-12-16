@@ -133,6 +133,8 @@ function PersonalDetails({
     emergency_contact_phone: profile?.emergency_contact_phone ?? '',
   }));
   const [message, setMessage] = useState<string | null>(null);
+  // Keyed by the schema's field names (fullName, phone, ...), shown under each field.
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const set = (field: keyof ProfileFields) => (value: string) => {
     setForm((f) => ({ ...f, [field]: value }));
@@ -147,8 +149,11 @@ function PersonalDetails({
       emergencyContactName: form.emergency_contact_name.trim() || undefined,
       emergencyContactPhone: form.emergency_contact_phone.trim() || undefined,
     });
+    setErrors({});
     if (!parsed.success) {
-      setMessage(parsed.error.issues[0]?.message ?? 'Check your details.');
+      const next: Record<string, string> = {};
+      for (const issue of parsed.error.issues) next[String(issue.path[0])] ??= issue.message;
+      setErrors(next);
       return;
     }
     setSaving(true);
@@ -188,6 +193,7 @@ function PersonalDetails({
         value={form.full_name}
         onChangeText={set('full_name')}
         autoComplete="name"
+        error={errors.fullName}
       />
       <Field
         label="Mobile number"
@@ -197,6 +203,7 @@ function PersonalDetails({
         onChangeText={set('phone')}
         keyboardType="phone-pad"
         autoComplete="tel"
+        error={errors.phone}
       />
       <ThemedText type="headlineSm" style={styles.emergency}>
         Emergency contact
@@ -209,6 +216,7 @@ function PersonalDetails({
         editable={!saving}
         value={form.emergency_contact_name}
         onChangeText={set('emergency_contact_name')}
+        error={errors.emergencyContactName}
       />
       <Field
         label="Contact number"
@@ -217,6 +225,7 @@ function PersonalDetails({
         value={form.emergency_contact_phone}
         onChangeText={set('emergency_contact_phone')}
         keyboardType="phone-pad"
+        error={errors.emergencyContactPhone}
       />
 
       {message ? (

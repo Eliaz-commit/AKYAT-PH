@@ -36,6 +36,7 @@ Thumbs.db
 !.vscode/extensions.json
 *.log
 
-# school papers and their working files (kept locally, not published)
-docs/
+# school papers and their working files (kept locally, not published); decision records are tracked
+docs/*
+!docs/adr/
 __pycache__/

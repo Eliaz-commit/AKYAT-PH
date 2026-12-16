@@ -39,6 +39,7 @@ import { RatingSummary, Stars } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
 import { BAND_LABEL, SeatsBadge, routeLabel, place } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
+import { TrailMap } from '@/components/trail-map';
 import {
   Avatar,
   Badge,
@@ -46,6 +47,7 @@ import {
   Button,
   Card,
   Icon,
+  IconTile,
   Notice,
   SectionTitle,
   type IconName,
@@ -166,11 +168,28 @@ export default function TrailScreen() {
         {loading ? (
           <ActivityIndicator />
         ) : (
-          <ThemedText themeColor="textSecondary">
-            {error
-              ? "This trail couldn't load, and it isn't saved for offline. Try again with signal."
-              : 'Trail not found.'}
-          </ThemedText>
+          <>
+            <IconTile
+              name={error ? 'wifi-off' : 'map-search-outline'}
+              size={64}
+              background="primarySoft"
+              color="primary"
+            />
+            <ThemedText type="title" themeColor="textHeading" style={styles.centerText}>
+              {error ? "This trail couldn't load" : 'Trail not found'}
+            </ThemedText>
+            <ThemedText themeColor="textSecondary" style={styles.centerText}>
+              {error
+                ? "It isn't saved for offline. Try again with signal."
+                : 'The link may be old, or the trail is no longer listed.'}
+            </ThemedText>
+            {error ? <Button label="Try again" icon="refresh" onPress={refresh} /> : null}
+            <Button
+              label="Browse trails"
+              variant={error ? 'outline' : 'primary'}
+              onPress={() => router.replace('/')}
+            />
+          </>
         )}
       </View>
     );
@@ -391,6 +410,10 @@ export default function TrailScreen() {
                     })}
                   </Card>
                 ) : null}
+                {/* The map needs signal, so an offline copy leaves it out. */}
+                {!offlineSince && trail.summit_lat != null && trail.summit_lng != null ? (
+                  <TrailMap lat={trail.summit_lat} lng={trail.summit_lng} name={trail.name} />
+                ) : null}
               </>
             ) : null}
             {section === 'dates' ? (
@@ -459,7 +482,7 @@ export default function TrailScreen() {
                             {dateRange(t.start_date, t.end_date)} (
                             {weekdayRange(t.start_date, t.end_date)})
                           </ThemedText>
-                          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                          <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
                             {t.title} · {tripLength(t.start_date, t.end_date)}
                           </ThemedText>
                         </View>
@@ -677,9 +700,16 @@ export default function TrailScreen() {
               </View>
             </>
           ) : (
-            <ThemedText type="smallStrong" themeColor="textSecondary">
-              {trips.length ? 'Fully booked' : 'No open trips yet'}
-            </ThemedText>
+            <>
+              <ThemedText type="smallStrong" themeColor="textSecondary">
+                {trips.length ? 'Fully booked' : 'No open trips yet'}
+              </ThemedText>
+              {!trips.length ? (
+                <ThemedText type="small" themeColor="textMuted">
+                  Save it to find it again
+                </ThemedText>
+              ) : null}
+            </>
           )}
         </View>
         {section === 'dates' ? (
@@ -692,11 +722,18 @@ export default function TrailScreen() {
               router.push({ pathname: '/book/[expeditionId]', params: { expeditionId: trip.id } })
             }
           />
+        ) : !trips.length ? (
+          <Button
+            label={saved.ids.has(trail.id) ? 'Saved' : 'Save trail'}
+            icon={saved.ids.has(trail.id) ? 'bookmark' : 'bookmark-outline'}
+            variant="outline"
+            style={styles.cta}
+            onPress={() => saved.toggle(trail.id)}
+          />
         ) : (
           <Button
             label="View dates"
             style={styles.cta}
-            disabled={!trips.length}
             onPress={() => {
               setSection('dates');
               scroll.current?.scrollTo({
@@ -809,7 +846,14 @@ const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center' },
   scroll: { width: '100%' },
   scrollContent: { paddingBottom: 140, alignItems: 'center' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.four,
+    gap: Spacing.three,
+  },
+  centerText: { textAlign: 'center' },
   hero: { width: '100%', overflow: 'hidden', backgroundColor: '#1B4332' },
   topScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
   actions: {

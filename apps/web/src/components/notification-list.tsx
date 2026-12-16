@@ -48,6 +48,8 @@ const KIND: Record<NotificationKind, { icon: LucideIcon; tone: string }> = {
   post_reported: { icon: Flag, tone: "bg-red-50 text-danger" },
   trip_overdue: { icon: OctagonAlert, tone: "bg-red-50 text-danger" },
   trip_returned: { icon: CircleCheck, tone: "bg-primary-soft text-primary" },
+  payment_refunded: { icon: Wallet, tone: "bg-amber-soft text-amber-text" },
+  refund_failed: { icon: OctagonAlert, tone: "bg-red-50 text-danger" },
 };
 
 /** The user's notifications, newest first. Each opens through /notifications/<id>/open, which marks it read. */
