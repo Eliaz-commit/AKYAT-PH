@@ -24,6 +24,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EnterItem, PressableScale, Skeleton, haptic } from '@/components/motion';
+import { RefreshSprout, TrailCompanion, TrailSprout } from '@/components/nature-motion';
 import { NotificationBell } from '@/components/notification-bell';
 import { averageRating } from '@/components/stars';
 import { ThemedText } from '@/components/themed-text';
@@ -31,6 +32,7 @@ import {
   BAND_LABEL,
   DifficultyBadge,
   TrailCard,
+  TrailLink,
   TripCard,
   type TrailSummary,
   type TripSummary,
@@ -165,6 +167,10 @@ export default function DiscoverScreen() {
       if (userId) reloadNext();
     }, [userId, reloadNext]),
   );
+  const offset = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    offset.set(event.contentOffset.y);
+  });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState('');
@@ -205,7 +211,9 @@ export default function DiscoverScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <ScrollView
+        <Animated.ScrollView
+          onScroll={onScroll}
+          scrollEventThrottle={16}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           refreshControl={
@@ -217,7 +225,15 @@ export default function DiscoverScreen() {
               }}
             />
           }>
-          <AppHeader screen="Discover" right={<NotificationBell />} />
+          <AppHeader
+            screen="Discover"
+            right={
+              <View style={styles.sectionLeft}>
+                <RefreshSprout offset={offset} refreshing={catalog.refreshing} />
+                <NotificationBell />
+              </View>
+            }
+          />
           <ThemedText type="screenTitle" accessibilityRole="header">
             Discover
           </ThemedText>
@@ -349,13 +365,16 @@ export default function DiscoverScreen() {
               ) : null}
               <View>
                 <View style={styles.sectionHead}>
-                  <ThemedText type="headline" themeColor="textHeading">
-                    {filtered
-                      ? 'Matching trails'
-                      : expanded || all.length < 2
-                        ? 'All trails'
-                        : 'More trails'}
-                  </ThemedText>
+                  <View style={[styles.sectionLeft, styles.flexShrink]}>
+                    <ThemedText type="headline" themeColor="textHeading">
+                      {filtered
+                        ? 'Matching trails'
+                        : expanded || all.length < 2
+                          ? 'All trails'
+                          : 'More trails'}
+                    </ThemedText>
+                    {trails.length ? <TrailSprout offset={offset} /> : null}
+                  </View>
                   {filtered || all.length > 1 ? (
                     <Pressable
                       accessibilityRole="button"
@@ -377,9 +396,12 @@ export default function DiscoverScreen() {
                     <TrailCard trail={t} key={t.id} />
                   ))
                 ) : (
-                  <ThemedText themeColor="textSecondary">
-                    {filtered ? 'No trails match. Try another name or filter.' : 'No trails yet.'}
-                  </ThemedText>
+                  <View style={styles.emptyTrails}>
+                    <TrailCompanion />
+                    <ThemedText style={{ textAlign: 'center' }} themeColor="textSecondary">
+                      {filtered ? 'No trails match. Try another name or filter.' : 'No trails yet.'}
+                    </ThemedText>
+                  </View>
                 )}
               </View>
               {nextTrip && !filtered ? <NextTripCard trip={nextTrip} /> : null}
@@ -434,7 +456,7 @@ export default function DiscoverScreen() {
               )}
             </>
           )}
-        </ScrollView>
+        </Animated.ScrollView>
       </SafeAreaView>
     </View>
   );
@@ -594,10 +616,9 @@ function PickCard({ pick }: { pick: Pick }) {
   const theme = useTheme();
   const { trail } = pick;
   return (
-    <PressableScale
-      accessibilityRole="link"
+    <TrailLink
+      slug={trail.slug}
       accessibilityLabel={`${trail.name}. ${pick.reason}`}
-      onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trail.slug } })}
       style={[styles.pick, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <TrailImage slug={trail.slug} photo={trail.photo_path} style={styles.pickPhoto}>
         <View style={styles.pickBadge}>
@@ -615,7 +636,7 @@ function PickCard({ pick }: { pick: Pick }) {
           </ThemedText>
         </View>
       </View>
-    </PressableScale>
+    </TrailLink>
   );
 }
 
@@ -751,6 +772,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: Spacing.two,
   },
+  emptyTrails: { alignItems: 'center', paddingVertical: Spacing.three, gap: Spacing.two },
   sectionHeadStack: { gap: 2, marginTop: Spacing.two },
   sectionLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 

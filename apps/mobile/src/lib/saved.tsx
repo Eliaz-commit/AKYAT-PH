@@ -24,8 +24,8 @@ const SavedTrailsContext = createContext<SavedTrails>({
 });
 
 /**
- * The hiker's saved trails, shared by every heart in the app. Hearts change at once and the
- * write follows; if it fails, the heart goes back and the hiker is told.
+ * The hiker's saved trails, shared by every bookmark in the app. Bookmarks change at once and the
+ * write follows; if it fails, the bookmark goes back and the hiker is told.
  */
 export function SavedTrailsProvider({ children }: { children: ReactNode }) {
   const { session } = useSession();
@@ -51,7 +51,7 @@ export function SavedTrailsProvider({ children }: { children: ReactNode }) {
     };
   }, [userId]);
 
-  // Another account's hearts never show, even for the moment before the new list loads.
+  // Another account's bookmarks never show, even for the moment before the new list loads.
   const ready = !!userId && state.user === userId;
   const ids = ready ? state.ids : EMPTY;
 

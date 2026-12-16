@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { EASE_OUT, PressableScale, haptic } from '@/components/motion';
+import { ActionLeaves, EASE_OUT, PressableScale, haptic, useActionPop } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Avatar, Badge, Card, Icon } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -326,36 +326,28 @@ function LikeButton({
   count: number;
   onPress: () => void;
 }) {
-  const reduce = useReducedMotion();
-  const pop = useSharedValue(1);
-  const heart = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
+  const pop = useActionPop();
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={liked ? `Unlike, ${count} likes` : `Like, ${count} likes`}
       accessibilityState={{ selected: liked }}
       onPress={() => {
-        if (!liked) {
-          haptic.tap();
-          if (!reduce) {
-            pop.set(
-              withSequence(
-                withTiming(1.3, { duration: 120, easing: EASE_OUT }),
-                withTiming(1, { duration: 220, easing: EASE_OUT }),
-              ),
-            );
-          }
-        }
+        pop.play(!liked);
+        if (!liked) haptic.tap();
         onPress();
       }}
       style={styles.action}>
-      <Animated.View style={heart}>
-        <Icon
-          name={liked ? 'heart' : 'heart-outline'}
-          size={22}
-          color={liked ? 'primary' : 'textSecondary'}
-        />
-      </Animated.View>
+      <View>
+        {liked ? <ActionLeaves phase={pop.phase} /> : null}
+        <Animated.View style={pop.style}>
+          <Icon
+            name={liked ? 'heart' : 'heart-outline'}
+            size={22}
+            color={liked ? 'primary' : 'textSecondary'}
+          />
+        </Animated.View>
+      </View>
       <ThemedText type="smallStrong" themeColor={liked ? 'primary' : 'textSecondary'}>
         {count || 'Like'}
       </ThemedText>
@@ -364,7 +356,13 @@ function LikeButton({
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 0, borderRadius: 0, padding: 0, gap: Spacing.three - 4, overflow: 'hidden' },
+  card: {
+    borderWidth: 0,
+    borderRadius: 0,
+    padding: 0,
+    gap: Spacing.three - 4,
+    overflow: 'visible',
+  },
   head: {
     flexDirection: 'row',
     alignItems: 'center',

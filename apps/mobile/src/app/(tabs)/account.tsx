@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -18,19 +19,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GoogleButton } from '@/components/google-button';
 import {
   EnterItem,
-  HeartButton,
+  BookmarkButton,
   PressableScale,
   Segments,
   Skeleton,
   PopIn,
   useMotionProgress,
 } from '@/components/motion';
+import { BadgeBloom, TrailCompanion } from '@/components/nature-motion';
 import { NotificationBell } from '@/components/notification-bell';
 import { ClimbStats, ProfileCard, ProfileLandscape } from '@/components/profile-parts';
 import { ThemedText } from '@/components/themed-text';
-import { masl, place } from '@/components/trail-card';
+import { masl, place, TrailLink } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
-import { AppHeader, Button, Field, Icon, Notice, type IconName } from '@/components/ui';
+import { AppHeader, Button, Field, Icon, Notice } from '@/components/ui';
 import {
   BottomTabInset,
   Colors,
@@ -137,6 +139,7 @@ function Profile({ userId, email }: { userId: string; email: string }) {
   const saved = useSavedTrails();
   const loader = useLoader(userId, () => fetchProfile(userId));
   const [list, setList] = useState<ListKey>('saved');
+  const [badgeId, setBadgeId] = useState<string | null>(null);
   // Come back from a booking to up-to-date trips.
   const { reload } = loader;
   useFocusEffect(
@@ -144,7 +147,7 @@ function Profile({ userId, email }: { userId: string; email: string }) {
       reload();
     }, [reload]),
   );
-  // A heart tapped anywhere in the app changes the Saved list.
+  // A bookmark tapped anywhere in the app changes the Saved list.
   useEffect(() => {
     if (saved.version) reload();
   }, [saved.version, reload]);
@@ -186,7 +189,7 @@ function Profile({ userId, email }: { userId: string; email: string }) {
   const completed = bookings
     .filter((b) => b.status === 'completed')
     .sort((a, b) => b.expedition.start_date.localeCompare(a.expedition.start_date));
-  // Hearts change at once; the list follows them without waiting for a refetch.
+  // Bookmarks change at once; the list follows them without waiting for a refetch.
   const savedTrails = saved.ready
     ? loader.data.saved.filter((t) => saved.ids.has(t.id))
     : loader.data.saved;
@@ -202,6 +205,7 @@ function Profile({ userId, email }: { userId: string; email: string }) {
       days: daysBetween(e.start_date, e.end_date) + 1,
     })),
   );
+  const selected = badges.find((b) => b.earned && b.id === badgeId);
   const earned = badges.filter((b) => b.earned).length;
   const lists: { key: ListKey; label: string }[] = [
     { key: 'saved', label: 'Saved' },
@@ -253,11 +257,7 @@ function Profile({ userId, email }: { userId: string; email: string }) {
             </EnterItem>
           ))
         ) : (
-          <EmptyList
-            icon="heart-outline"
-            title="No saved trails yet"
-            body="Tap a trail’s heart to save it here."
-          />
+          <EmptyList title="No saved trails yet" body="Tap a trail’s bookmark to save it here." />
         )
       ) : list === 'hikes' ? (
         upcoming.length || completed.length ? (
@@ -266,11 +266,7 @@ function Profile({ userId, email }: { userId: string; email: string }) {
             <HikeList title="Completed" trips={completed} />
           </>
         ) : (
-          <EmptyList
-            icon="image-filter-hdr"
-            title="No hikes yet"
-            body="Your upcoming and past hikes will appear here."
-          />
+          <EmptyList title="No hikes yet" body="Your upcoming and past hikes will appear here." />
         )
       ) : (
         <View>
@@ -278,7 +274,13 @@ function Profile({ userId, email }: { userId: string; email: string }) {
             {earned} of {badges.length} badges earned
           </ThemedText>
           {badges.map((b, index) => (
-            <View key={b.id} style={styles.badgeRow}>
+            <Pressable
+              key={b.id}
+              disabled={!b.earned}
+              accessibilityRole={b.earned ? 'button' : undefined}
+              accessibilityLabel={b.earned ? b.name + '. Earned. ' + b.goal : undefined}
+              onPress={() => setBadgeId(b.id)}
+              style={({ pressed }) => [styles.badgeRow, pressed && styles.pressed]}>
               <PopIn
                 delay={index * 40}
                 style={[
@@ -295,17 +297,50 @@ function Profile({ userId, email }: { userId: string; email: string }) {
                 {!b.earned && b.need > 1 ? <BadgeProgress fraction={b.have / b.need} /> : null}
               </View>
               {b.earned ? (
-                <Icon name="check-circle" size={21} color="primary" />
+                <View style={styles.earned}>
+                  <Icon name="check-circle" size={21} color="primary" />
+                  <Icon name="chevron-right" size={18} color="textMuted" />
+                </View>
               ) : (
                 <ThemedText type="smallStrong" themeColor="textMuted">
                   {b.have}/{b.need}
                 </ThemedText>
               )}
-            </View>
+            </Pressable>
           ))}
+          {selected ? <BadgeDetails badge={selected} close={() => setBadgeId(null)} /> : null}
         </View>
       )}
     </ScrollView>
+  );
+}
+
+function BadgeDetails({
+  badge,
+  close,
+}: {
+  badge: ReturnType<typeof badgeProgress>[number];
+  close: () => void;
+}) {
+  return (
+    <Modal transparent visible onRequestClose={close} animationType="fade">
+      <View style={styles.backdrop}>
+        <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={close} />
+        <View style={styles.reward} accessibilityViewIsModal>
+          <BadgeBloom />
+          <ThemedText type="smallStrong" themeColor="primary">
+            Badge earned
+          </ThemedText>
+          <ThemedText type="headline" accessibilityRole="header" style={styles.centerText}>
+            {badge.name}
+          </ThemedText>
+          <ThemedText themeColor="textSecondary" style={styles.centerText}>
+            {badge.goal}
+          </ThemedText>
+          <Button label="Done" onPress={close} style={{ alignSelf: 'stretch' }} />
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -319,15 +354,14 @@ function BadgeProgress({ fraction }: { fraction: number }) {
   );
 }
 
-/** A saved trail: photo, place, and height, with the heart to unsave it. */
+/** A saved trail: photo, place, and height, with the bookmark to unsave it. */
 function SavedRow({ trail, onUnsave }: { trail: SavedTrail; onUnsave: () => void }) {
   return (
     <View style={styles.savedRow}>
-      <PressableScale
+      <TrailLink
+        slug={trail.slug}
         style={styles.savedLink}
-        accessibilityRole="link"
-        accessibilityLabel={trail.name + ', ' + place(trail)}
-        onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trail.slug } })}>
+        accessibilityLabel={trail.name + ', ' + place(trail)}>
         <TrailImage slug={trail.slug} photo={trail.photo_path} style={styles.savedThumb} />
         <View style={styles.savedText}>
           <ThemedText type="headlineSm" themeColor="textHeading">
@@ -340,17 +374,17 @@ function SavedRow({ trail, onUnsave }: { trail: SavedTrail; onUnsave: () => void
             {trail.masl.toLocaleString('en-PH')} m
           </ThemedText>
         </View>
-      </PressableScale>
-      <HeartButton saved onPress={onUnsave} label={`Remove ${trail.name} from saved`} />
+      </TrailLink>
+      <BookmarkButton saved onPress={onUnsave} label={`Remove ${trail.name} from saved`} />
     </View>
   );
 }
 
-function EmptyList({ icon, title, body }: { icon: IconName; title: string; body: string }) {
+function EmptyList({ title, body }: { title: string; body: string }) {
   const compact = useWindowDimensions().height < 760;
   return (
     <View style={[styles.empty, compact && styles.compactEmpty]}>
-      {!compact ? <Icon name={icon} size={32} color="primary" /> : null}
+      <TrailCompanion />
       <ThemedText type="headlineSm" themeColor="textHeading">
         {title}
       </ThemedText>
@@ -577,6 +611,24 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: Colors.surfaceLow,
     marginBottom: 8,
+  },
+  earned: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  backdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    backgroundColor: 'rgba(16,45,36,0.32)',
+  },
+  reward: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    padding: PageGutter,
+    paddingBottom: 42,
+    gap: 12,
+    alignItems: 'center',
+    backgroundColor: Colors.background,
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
   },
   badgeRow: {
     flexDirection: 'row',

@@ -1,8 +1,10 @@
 import { difficultyBand, difficultyColors } from '@akyatph/ui-tokens';
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
+import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
-import { HeartButton, PressableScale } from '@/components/motion';
+import { BookmarkButton, PressableScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { TrailImage, type PhotoStyle } from '@/components/trail-image';
 import { Badge, Button, Card, Icon } from '@/components/ui';
@@ -106,6 +108,24 @@ export function routeLabel(trail: { name: string; mountain: string }) {
     : '';
 }
 
+/** iOS can zoom from the exact pressed card. Other platforms share the
+ * photo and sheet entrance on the detail screen. */
+export function TrailLink({
+  slug,
+  style,
+  ...props
+}: { slug: string } & Omit<ComponentProps<typeof PressableScale>, 'onPress'>) {
+  const reduce = useReducedMotion();
+  // Link.Trigger merges styles as objects. Flatten arrays before that merge on web.
+  return (
+    <Link push asChild href={{ pathname: '/trail/[slug]', params: { slug } }}>
+      <Link.Trigger withAppleZoom={!reduce}>
+        <PressableScale {...props} style={StyleSheet.flatten(style)} accessibilityRole="link" />
+      </Link.Trigger>
+    </Link>
+  );
+}
+
 export function TrailCard({
   trail,
   width,
@@ -118,9 +138,8 @@ export function TrailCard({
   const saved = useSavedTrails();
   const isSaved = saved.ids.has(trail.id);
   const theme = useTheme();
-  const open = () => router.push({ pathname: '/trail/[slug]', params: { slug: trail.slug } });
-  const heart = (
-    <HeartButton
+  const bookmark = (
+    <BookmarkButton
       onPhoto={!!width}
       saved={isSaved}
       onPress={() => saved.toggle(trail.id)}
@@ -134,7 +153,7 @@ export function TrailCard({
   if (!width)
     return (
       <View style={[styles.listRow, { borderBottomColor: theme.border }]}>
-        <PressableScale style={styles.listLink} accessibilityRole="link" onPress={open}>
+        <TrailLink slug={trail.slug} style={styles.listLink}>
           <TrailImage slug={trail.slug} photo={trail.photo_path} style={styles.listPhoto} />
           <View style={styles.tripText}>
             <ThemedText type="headlineSm">{trail.name}</ThemedText>
@@ -145,17 +164,14 @@ export function TrailCard({
             </ThemedText>
             {warning}
           </View>
-        </PressableScale>
-        {heart}
+        </TrailLink>
+        {bookmark}
       </View>
     );
   const route = routeLabel(trail);
   return (
     <View style={{ width }}>
-      <PressableScale
-        onPress={open}
-        accessibilityRole="link"
-        accessibilityLabel={trail.name + ', ' + place(trail)}>
+      <TrailLink slug={trail.slug} accessibilityLabel={trail.name + ', ' + place(trail)}>
         <TrailImage
           slug={trail.slug}
           photo={trail.photo_path}
@@ -185,8 +201,8 @@ export function TrailCard({
             ) : null}
           </View>
         </TrailImage>
-      </PressableScale>
-      <View style={styles.favorite}>{heart}</View>
+      </TrailLink>
+      <View style={styles.favorite}>{bookmark}</View>
     </View>
   );
 }
@@ -211,9 +227,7 @@ export function SeatsBadge({ left }: { left: number }) {
 export function TripCard({ trip }: { trip: TripSummary }) {
   const urgent = trip.seatsLeft > 0 && trip.seatsLeft <= 3;
   return (
-    <PressableScale
-      accessibilityRole="link"
-      onPress={() => router.push({ pathname: '/trail/[slug]', params: { slug: trip.trail.slug } })}>
+    <TrailLink slug={trip.trail.slug}>
       <Card style={styles.trip}>
         <View style={styles.tripTop}>
           <TrailImage slug={trip.trail.slug} photo={trip.trail.photo_path} style={styles.thumb} />
@@ -250,7 +264,7 @@ export function TripCard({ trip }: { trip: TripSummary }) {
           ) : null}
         </View>
       </Card>
-    </PressableScale>
+    </TrailLink>
   );
 }
 

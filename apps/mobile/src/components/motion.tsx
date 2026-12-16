@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import Animated, {
   Easing,
+  interpolate,
   interpolateColor,
   useAnimatedProps,
   useAnimatedReaction,
@@ -24,8 +25,6 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
-  withSequence,
-  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -361,11 +360,58 @@ const TypeSmallStrong: TextStyle = {
   lineHeight: 18,
 };
 
-/**
- * Heart to save a trail. Saving pops it (up to 125% and back, 340 ms) with a success tap;
- * unsaving just switches. `onPhoto` puts it on a frosted disc for use over a photo.
- */
-export function HeartButton({
+/** A single timeline for the icon and the two leaves. Only a local tap starts it,
+ * so restoring saved trails and likes on first load never triggers a burst. */
+export function useActionPop() {
+  const reduce = useReducedMotion();
+  const phase = useSharedValue(1);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(phase.get(), [0, 0.22, 0.68, 1], [1, 1.2, 1, 1]) }],
+  }));
+  function play(activating: boolean) {
+    if (reduce || !activating) {
+      phase.set(1);
+      return;
+    }
+    phase.set(0);
+    phase.set(withTiming(1, { duration: 460, easing: Easing.linear }));
+  }
+  return { style, play, phase };
+}
+
+export function ActionLeaves({ phase }: { phase: SharedValue<number> }) {
+  return (
+    <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, styles.center]}>
+      <Fleck phase={phase} side={-1} />
+      <Fleck phase={phase} side={1} />
+    </View>
+  );
+}
+
+function Fleck({ phase, side }: { phase: SharedValue<number>; side: 1 | -1 }) {
+  const theme = useTheme();
+  const style = useAnimatedStyle(() => {
+    const t = phase.get();
+    const drift = 1 - (1 - t) ** 2;
+    return {
+      opacity: interpolate(t, [0, 0.18, 0.43, 1], [0, 1, 1, 0]),
+      transform: [
+        { translateX: side * (6 + 10 * drift) },
+        { translateY: -4 - 18 * drift },
+        { rotate: side * drift * 60 + 'deg' },
+        { scale: 1 - 0.45 * t },
+      ],
+    };
+  });
+  return (
+    <Animated.View
+      style={[styles.fleck, { backgroundColor: side === 1 ? theme.warm : '#75a974' }, style]}
+    />
+  );
+}
+
+/** Trail saves use bookmarks so they stay distinct from community likes. */
+export function BookmarkButton({
   saved,
   onPress,
   onPhoto,
@@ -379,11 +425,8 @@ export function HeartButton({
   label: string;
   size?: number;
 }) {
-  const reduce = useReducedMotion();
-  const pop = useSharedValue(1);
+  const pop = useActionPop();
   const press = usePressFeedback();
-  const heart = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
-
   return (
     <AnimatedPressable
       accessibilityRole="button"
@@ -393,21 +436,13 @@ export function HeartButton({
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
       onPress={() => {
-        if (!saved) {
-          haptic.success();
-          if (!reduce) {
-            pop.set(
-              withSequence(
-                withTiming(1.25, { duration: 120, easing: EASE_OUT }),
-                withSpring(1, { stiffness: 360, damping: 18, mass: 0.65 }),
-              ),
-            );
-          }
-        } else haptic.tap();
+        pop.play(!saved);
+        if (!saved) haptic.success();
+        else haptic.tap();
         onPress();
       }}
       style={[
-        styles.heart,
+        styles.center,
         {
           width: size,
           height: size,
@@ -416,9 +451,10 @@ export function HeartButton({
         },
         press.style,
       ]}>
-      <Animated.View style={heart}>
+      {saved ? <ActionLeaves phase={pop.phase} /> : null}
+      <Animated.View style={pop.style}>
         <MaterialIcon
-          name={saved ? 'heart' : 'heart-outline'}
+          name={saved ? 'bookmark' : 'bookmark-outline'}
           size={size * 0.55}
           color={saved ? 'primary' : 'textSecondary'}
         />
@@ -540,5 +576,12 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: Spacing.one,
   },
-  heart: { alignItems: 'center', justifyContent: 'center' },
+  fleck: {
+    position: 'absolute',
+    width: 7,
+    height: 10,
+    borderTopLeftRadius: 7,
+    borderBottomRightRadius: 7,
+  },
+  center: { alignItems: 'center', justifyContent: 'center' },
 });

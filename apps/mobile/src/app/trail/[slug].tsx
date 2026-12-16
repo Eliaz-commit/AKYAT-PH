@@ -1,5 +1,5 @@
 import { difficultyBand } from '@akyatph/ui-tokens';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Link, Stack, router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRef, useState } from 'react';
 import {
@@ -30,7 +30,7 @@ import {
   DrawnCheck,
   Segments,
   PressableScale,
-  HeartButton,
+  BookmarkButton,
   haptic,
   ScrollReveal,
   useMotionProgress,
@@ -133,6 +133,10 @@ export default function TrailScreen() {
     scrollY.set(e.contentOffset.y);
   });
   const reveal = useMotionProgress(data ? 1 : 0, 440);
+  const sheetMotion = useAnimatedStyle(() => ({
+    opacity: reveal.get(),
+    transform: [{ translateY: 16 * (1 - reveal.get()) }],
+  }));
   const photoMotion = useAnimatedStyle(() => ({
     opacity: 0.72 + 0.28 * reveal.get(),
     transform: [{ scale: 0.94 + 0.06 * reveal.get() }],
@@ -222,19 +226,21 @@ export default function TrailScreen() {
             progressViewOffset={insets.top}
           />
         }>
-        <Animated.View style={[styles.hero, { height: heroHeight }, heroMotion]}>
-          <TrailImage
-            slug={trail.slug}
-            photo={trail.photo_path}
-            style={StyleSheet.absoluteFill}
-            imageStyle={photoMotion}>
-            <LinearGradient
-              colors={['rgba(0, 0, 0, 0.35)', 'rgba(0, 0, 0, 0)']}
-              style={[styles.topScrim, { height: insets.top + 56 }]}
-            />
-          </TrailImage>
-        </Animated.View>
-        <View style={[styles.sheet, { backgroundColor: theme.background }]}>
+        <Link.AppleZoomTarget>
+          <Animated.View style={[styles.hero, { height: heroHeight }, heroMotion]}>
+            <TrailImage
+              slug={trail.slug}
+              photo={trail.photo_path}
+              style={StyleSheet.absoluteFill}
+              imageStyle={photoMotion}>
+              <LinearGradient
+                colors={['rgba(0, 0, 0, 0.35)', 'rgba(0, 0, 0, 0)']}
+                style={[styles.topScrim, { height: insets.top + 56 }]}
+              />
+            </TrailImage>
+          </Animated.View>
+        </Link.AppleZoomTarget>
+        <Animated.View style={[styles.sheet, { backgroundColor: theme.background }, sheetMotion]}>
           <View style={styles.content}>
             <View style={{ gap: 5 }}>
               <View style={styles.spread}>
@@ -617,7 +623,7 @@ export default function TrailScreen() {
               </>
             ) : null}
           </View>
-        </View>
+        </Animated.View>
       </Animated.ScrollView>
 
       <Animated.View
@@ -640,7 +646,7 @@ export default function TrailScreen() {
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
           <Icon name="arrow-left" size={22} />
         </Pressable>
-        <HeartButton
+        <BookmarkButton
           onPhoto
           size={42}
           saved={saved.ids.has(trail.id)}

@@ -20,15 +20,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import {
-  DrawnCheck,
-  EASE_OUT,
-  FadeInView,
-  PopIn,
-  haptic,
-  useMotionProgress,
-} from '@/components/motion';
+import { DrawnCheck, EASE_OUT, FadeInView, PopIn, haptic } from '@/components/motion';
 import { StarPicker, Stars } from '@/components/stars';
+import { BookingMark } from '@/components/nature-motion';
 import { ThemedText } from '@/components/themed-text';
 import { AltitudeChip, DifficultyBadge } from '@/components/trail-card';
 import { TrailImage } from '@/components/trail-image';
@@ -246,26 +240,10 @@ function Summary({ booking }: { booking: Booking }) {
 
 /** Shown once, right after paying here: a check that draws in and what happens next. */
 function PaidCard() {
-  const theme = useTheme();
-  const pulse = useMotionProgress(1, 660, 280);
-  const halo = useAnimatedStyle(() => ({
-    opacity: 0.5 * (1 - pulse.get()),
-    transform: [{ scale: 1 + 0.6 * pulse.get() }],
-  }));
   return (
     <PopIn>
       <Card tone="primarySoft" style={styles.paid}>
-        <View style={[styles.paidMark, { backgroundColor: theme.primary }]}>
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              { borderWidth: 2, borderRadius: 99, borderColor: theme.primary },
-              halo,
-            ]}
-          />
-          <DrawnCheck size={30} strokeWidth={3} delay={150} />
-        </View>
+        <BookingMark />
         <View style={styles.flex}>
           <ThemedText type="headlineSm" themeColor="onPrimarySoft">
             You&apos;re booked!
@@ -1028,13 +1006,6 @@ const styles = StyleSheet.create({
   },
   halo: { position: 'absolute', top: 0, width: 40, height: 40, borderRadius: 20 },
   paid: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  paidMark: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   stepBody: { flex: 1, gap: 2, paddingTop: 8, paddingBottom: Spacing.three },
   activeStep: {
     borderWidth: 1,

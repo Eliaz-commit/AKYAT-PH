@@ -151,7 +151,7 @@ function TabButton({
           numberOfLines={1}
           maxFontSizeMultiplier={1.1}
           adjustsFontSizeToFit
-          style={{ color, fontSize: Math.min(11, width / 33), lineHeight: 15 }}>
+          style={{ color, fontSize: width ? Math.min(11, width / 33) : 11, lineHeight: 15 }}>
           {children}
         </ThemedText>
       </View>
